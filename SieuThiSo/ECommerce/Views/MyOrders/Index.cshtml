@@ -1,14 +1,31 @@
 @model List<OrderSummaryViewModel>
 @{
     ViewData["Title"] = "Đơn hàng của tôi";
+    byte? statusFilter = ViewBag.StatusFilter;
+    string? q = ViewBag.Query;
 }
 
 <h1 style="margin-top:0;">📦 Lịch sử đơn hàng của tôi</h1>
 
+<div class="card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <form method="get" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <input name="q" value="@q" class="form-control" style="width:230px;" placeholder="Tìm mã đơn hoặc tên sản phẩm..." />
+        <select name="status" class="form-control" style="width:200px;">
+            <option value="">-- Tất cả trạng thái --</option>
+            @foreach (var st in Enum.GetValues<OrderStatus>())
+            {
+                <option value="@((byte)st)" selected="@(statusFilter == (byte)st)">@st.ToVietnamese()</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-primary">Lọc đơn hàng</button>
+        <a class="btn btn-outline" asp-controller="MyOrders" asp-action="Index">Đặt lại</a>
+    </form>
+</div>
+
 @if (Model.Count == 0)
 {
     <div class="card" style="text-align:center; padding:40px;">
-        <p class="text-muted">Bạn chưa có đơn hàng nào.</p>
+        <p class="text-muted">Không tìm thấy đơn hàng nào.</p>
         <a class="btn btn-primary" asp-controller="Catalog" asp-action="Index">Mua sắm ngay</a>
     </div>
 }
@@ -44,12 +61,17 @@ else
                                 <span class="badge badge-warning">Đang yêu cầu đổi trả</span>
                             }
                         </td>
-                        <td>
+                        <td style="display:flex; gap:6px; flex-wrap:wrap;">
                             <a class="btn btn-outline btn-sm" asp-controller="MyOrders" asp-action="Detail" asp-route-orderCode="@o.OrderCode">Chi tiết</a>
                             @if (st == OrderStatus.PendingPayment)
                             {
                                 <a class="btn btn-primary btn-sm" asp-controller="Payment" asp-action="Gateway" asp-route-orderCode="@o.OrderCode">Thanh toán</a>
                             }
+                            <form asp-controller="MyOrders" asp-action="Reorder" method="post" style="display:inline;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                                <button type="submit" class="btn btn-outline btn-sm">Mua lại</button>
+                            </form>
                         </td>
                     </tr>
                 }

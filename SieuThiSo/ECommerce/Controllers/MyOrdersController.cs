@@ -8,16 +8,20 @@ namespace ECommerce.Controllers;
 public class MyOrdersController : Controller
 {
     private readonly OrderService _orderService;
+    private readonly CartService _cartService;
 
-    public MyOrdersController(OrderService orderService)
+    public MyOrdersController(OrderService orderService, CartService cartService)
     {
         _orderService = orderService;
+        _cartService = cartService;
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(byte? status = null, string? q = null)
     {
-        var orders = await _orderService.GetUserOrdersAsync(this.GetUserId()!.Value);
+        ViewBag.StatusFilter = status;
+        ViewBag.Query = q;
+        var orders = await _orderService.GetUserOrdersAsync(this.GetUserId()!.Value, status, q);
         return View(orders);
     }
 
@@ -37,8 +41,7 @@ public class MyOrdersController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Cancel(string orderCode, string reason)
     {
-        var res = await _orderService.CancelOrderAsync(this.GetUserId()!.Value, orderCode, reason, isStaff: false);
-        TempData[res.Success ? "Success" : "Error"] = res.Message;
+        this.SetFlash(await _orderService.CancelOrderAsync(this.GetUserId()!.Value, orderCode, reason, isStaff: false));
         return RedirectToAction(nameof(Detail), new { orderCode });
     }
 
@@ -46,8 +49,16 @@ public class MyOrdersController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RequestReturn(string orderCode, string reason, bool isIntact)
     {
-        var res = await _orderService.RequestReturnAsync(this.GetUserId()!.Value, orderCode, reason, isIntact);
-        TempData[res.Success ? "Success" : "Error"] = res.Message;
+        this.SetFlash(await _orderService.RequestReturnAsync(this.GetUserId()!.Value, orderCode, reason, isIntact));
         return RedirectToAction(nameof(Detail), new { orderCode });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reorder(string orderCode)
+    {
+        var res = await _orderService.ReorderAsync(this.GetUserId()!.Value, orderCode, _cartService);
+        TempData[res.Success ? "Success" : "Error"] = res.Message;
+        return res.Success ? RedirectToAction("Index", "Cart") : RedirectToAction(nameof(Detail), new { orderCode });
     }
 }

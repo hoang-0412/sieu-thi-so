@@ -45,8 +45,8 @@ public class PaymentService
     }
 
     /// <summary>
-    /// Section 8: Idempotent payment callback. Calling repeatedly with the same IdempotencyKey
-    /// returns the original result without creating duplicate payments or double-updating the order.
+    /// Idempotent payment callback: repeated calls with the same IdempotencyKey
+    /// return the original result without creating duplicate payments or double-updating the order.
     /// </summary>
     public async Task<PaymentCallbackResult> ProcessCallbackAsync(ApiPaymentCallbackRequest request, Guid? actorUserId = null)
     {

@@ -18,12 +18,18 @@ public class InventoryService
         _auditService = auditService;
     }
 
-    public async Task<InventoryPageViewModel> GetInventoryPageAsync(bool onlyLowStock = false)
+    public async Task<InventoryPageViewModel> GetInventoryPageAsync(bool onlyLowStock = false, string? q = null, byte? movementType = null)
     {
         var query = _db.InventoryItems
             .AsNoTracking()
             .Include(i => i.Variant).ThenInclude(v => v.Product)
             .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var term = q.Trim();
+            query = query.Where(i => i.Variant.Product.Name.Contains(term) || i.Variant.Sku.Contains(term));
+        }
 
         if (onlyLowStock)
         {
@@ -45,12 +51,27 @@ public class InventoryService
             })
             .ToListAsync();
 
-        var movements = await _db.StockMovements
+        var movQuery = _db.StockMovements
             .AsNoTracking()
             .Include(m => m.Variant).ThenInclude(v => v.Product)
             .Include(m => m.CreatedByUser)
             .Include(m => m.ReferenceOrder)
+            .AsQueryable();
+
+        if (movementType.HasValue)
+            movQuery = movQuery.Where(m => m.MovementType == movementType.Value);
+
+        var movements = await movQuery
             .OrderByDescending(m => m.CreatedAt)
+            .Take(60)
+            .ToListAsync();
+
+        var activeReservations = await _db.StockReservations
+            .AsNoTracking()
+            .Include(r => r.Order)
+            .Include(r => r.Variant).ThenInclude(v => v.Product)
+            .Where(r => r.Status == (byte)ReservationStatus.Active)
+            .OrderBy(r => r.ExpiresAt)
             .Take(40)
             .ToListAsync();
 
@@ -58,7 +79,10 @@ public class InventoryService
         {
             Items = items,
             RecentMovements = movements,
-            OnlyLowStock = onlyLowStock
+            ActiveReservations = activeReservations,
+            OnlyLowStock = onlyLowStock,
+            Q = q,
+            MovementTypeFilter = movementType
         };
     }
 
@@ -148,5 +172,57 @@ public class InventoryService
         await _db.SaveChangesAsync();
         _catalogService.InvalidateCatalogCache();
         return ServiceResult.Ok($"Đã điều chỉnh tồn kho SKU {inv.Variant.Sku} thành {newQuantityOnHand}.");
+    }
+
+    public async Task<ServiceResult> CreateBatchStockReceiptAsync(Guid actorUserId, List<StockReceiptBatchLineViewModel> lines, string? supplierNote)
+    {
+        var grouped = lines
+            .Where(l => l.VariantId != Guid.Empty && l.Quantity > 0)
+            .GroupBy(l => l.VariantId)
+            .Select(g => (VariantId: g.Key, Quantity: g.Sum(x => x.Quantity)))
+            .ToList();
+
+        if (grouped.Count == 0)
+            return ServiceResult.Fail("Vui lòng chọn ít nhất một mặt hàng với số lượng lớn hơn 0.");
+
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        var ids = grouped.Select(g => g.VariantId).ToList();
+        var inventories = await _db.InventoryItems
+            .Include(i => i.Variant)
+            .Where(i => ids.Contains(i.VariantId))
+            .ToDictionaryAsync(i => i.VariantId);
+
+        var now = DateTime.UtcNow;
+        var note = string.IsNullOrWhiteSpace(supplierNote) ? "Phiếu nhập kho tổng hợp" : supplierNote.Trim();
+
+        foreach (var (variantId, qty) in grouped)
+        {
+            if (!inventories.TryGetValue(variantId, out var inv))
+                return ServiceResult.Fail("Có mặt hàng không tồn tại trong kho.");
+
+            var oldOnHand = inv.QuantityOnHand;
+            inv.QuantityOnHand += qty;
+            inv.UpdatedAt = now;
+
+            _db.StockMovements.Add(new StockMovement
+            {
+                VariantId = variantId,
+                MovementType = (byte)StockMovementType.StockIn,
+                QuantityChange = qty,
+                Note = note,
+                CreatedByUserId = actorUserId,
+                CreatedAt = now
+            });
+
+            _auditService.AddLog(actorUserId, "CreateStockReceipt", "InventoryItem", variantId.ToString(),
+                new { inv.Variant.Sku, QuantityOnHand = oldOnHand },
+                new { inv.Variant.Sku, QuantityOnHand = inv.QuantityOnHand, Added = qty, Note = note });
+        }
+
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+        _catalogService.InvalidateCatalogCache();
+
+        return ServiceResult.Ok($"Đã lập phiếu nhập kho thành công cho {grouped.Count} mặt hàng (+{grouped.Sum(g => g.Quantity)} sản phẩm).");
     }
 }

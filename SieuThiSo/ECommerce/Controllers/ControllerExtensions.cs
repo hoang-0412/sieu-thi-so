@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using ECommerce.Models;
+using ECommerce.ViewModels;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +13,18 @@ public static class ControllerExtensions
     {
         var raw = controller.User.FindFirstValue(ClaimTypes.NameIdentifier);
         return Guid.TryParse(raw, out var id) ? id : null;
+    }
+
+    public static void SetFlash(this Controller controller, ServiceResult result)
+    {
+        controller.TempData[result.Success ? "Success" : "Error"] = result.Message;
+    }
+
+    public static IActionResult ToApiResponse(this ControllerBase controller, ServiceResult result)
+    {
+        return result.Success
+            ? controller.Ok(new { message = result.Message })
+            : controller.BadRequest(new { message = result.Message });
     }
 
     public static async Task SignInWithCookieAsync(this Controller controller, User user, bool rememberMe = false)

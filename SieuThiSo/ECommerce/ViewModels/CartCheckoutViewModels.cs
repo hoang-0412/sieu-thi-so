@@ -64,6 +64,7 @@ public class CheckoutViewModel
     public string? Note { get; set; }
     public string? VoucherCode { get; set; }
     public PaymentMethodType PaymentMethod { get; set; } = PaymentMethodType.COD;
+    public bool SaveNewAddress { get; set; }
 
     public decimal EstimatedShippingFee { get; set; }
     public decimal EstimatedDiscount { get; set; }

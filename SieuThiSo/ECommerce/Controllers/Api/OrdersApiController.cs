@@ -22,10 +22,10 @@ public class OrdersApiController : ControllerBase
 
     [Authorize(AuthenticationSchemes = JwtBearerAuthHandler.SchemeName)]
     [HttpGet("orders")]
-    public async Task<IActionResult> GetMyOrders()
+    public async Task<IActionResult> GetMyOrders([FromQuery] byte? status = null, [FromQuery] string? q = null)
     {
         var userId = this.GetUserId()!.Value;
-        var orders = await _orderService.GetUserOrdersAsync(userId);
+        var orders = await _orderService.GetUserOrdersAsync(userId, status, q);
         return Ok(orders);
     }
 
@@ -50,9 +50,24 @@ public class OrdersApiController : ControllerBase
             detail.Order.DiscountAmount,
             detail.Order.TotalAmount,
             detail.Order.CreatedAt,
+            detail.Order.DeliveredAt,
+            detail.CanCustomerCancel,
+            detail.CanCustomerRequestReturn,
+            detail.HasPendingReturnRequest,
             Items = detail.Order.OrderItems.Select(i => new { i.Sku, i.ProductName, i.VariantInfo, i.UnitPrice, i.Quantity }),
-            Payments = detail.Order.Payments.Select(p => new { p.TransactionCode, p.IdempotencyKey, p.Status, p.Amount, p.PaidAt })
+            Payments = detail.Order.Payments.Select(p => new { p.TransactionCode, p.IdempotencyKey, p.Status, p.Amount, p.PaidAt }),
+            Histories = detail.Order.OrderStatusHistories.OrderByDescending(h => h.ChangedAt).Select(h => new { h.FromStatus, h.ToStatus, h.Reason, h.ChangedAt })
         });
+    }
+
+    [Authorize(AuthenticationSchemes = JwtBearerAuthHandler.SchemeName)]
+    [HttpPost("orders/quote")]
+    public async Task<IActionResult> CalculateQuote([FromBody] ApiQuoteRequest request)
+    {
+        var userId = this.GetUserId()!.Value;
+        var quote = await _orderService.CalculateQuoteAsync(userId, request.Province, request.VoucherCode, request.PaymentMethod, request.Items);
+        if (!quote.Success) return BadRequest(quote);
+        return Ok(quote);
     }
 
     [Authorize(AuthenticationSchemes = JwtBearerAuthHandler.SchemeName)]
@@ -88,15 +103,42 @@ public class OrdersApiController : ControllerBase
     }
 
     [Authorize(AuthenticationSchemes = JwtBearerAuthHandler.SchemeName)]
+    [HttpPost("orders/{orderCode}/pay")]
+    public async Task<IActionResult> PayOrder(string orderCode, [FromBody] ApiPayOrderRequest request)
+    {
+        var userId = this.GetUserId()!.Value;
+        var detail = await _orderService.GetOrderDetailAsync(orderCode, userId);
+        if (detail is null) return NotFound(new { message = "Không tìm thấy đơn hàng." });
+
+        var idempKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            ? $"PAY-{orderCode}-{Guid.NewGuid():N}"
+            : request.IdempotencyKey;
+
+        var res = await _paymentService.ProcessCallbackAsync(new ApiPaymentCallbackRequest
+        {
+            OrderCode = orderCode,
+            PaymentMethod = request.PaymentMethod,
+            IdempotencyKey = idempKey,
+            IsSuccess = request.IsSuccess
+        }, userId);
+
+        if (!res.Success && !res.IsDuplicate) return BadRequest(res);
+        return Ok(res);
+    }
+
+    [Authorize(AuthenticationSchemes = JwtBearerAuthHandler.SchemeName)]
     [HttpPost("orders/{orderCode}/cancel")]
     public async Task<IActionResult> CancelOrder(string orderCode, [FromBody] string? reason = null)
     {
         var userId = this.GetUserId()!.Value;
         var isStaff = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Sales);
-        var res = await _orderService.CancelOrderAsync(userId, orderCode, reason ?? "Hủy qua API", isStaff);
-        if (!res.Success) return BadRequest(new { message = res.Message });
-        return Ok(new { message = res.Message });
+        return this.ToApiResponse(await _orderService.CancelOrderAsync(userId, orderCode, reason ?? "Hủy đơn hàng", isStaff));
     }
+
+    [Authorize(AuthenticationSchemes = JwtBearerAuthHandler.SchemeName)]
+    [HttpPost("orders/{orderCode}/return-request")]
+    public async Task<IActionResult> RequestReturn(string orderCode, [FromBody] ApiReturnRequest request)
+        => this.ToApiResponse(await _orderService.RequestReturnAsync(this.GetUserId()!.Value, orderCode, request.Reason, request.IsIntact));
 
     [HttpPost("payments/callback")]
     public async Task<IActionResult> PaymentCallback([FromBody] ApiPaymentCallbackRequest request)

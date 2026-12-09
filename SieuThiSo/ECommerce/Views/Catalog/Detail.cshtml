@@ -5,8 +5,24 @@
 }
 
 <div class="detail-grid">
-    <div class="detail-gallery">
-        <img src="@Model.Images.First()" alt="@Model.Name" />
+    <div>
+        <div class="detail-gallery">
+            <img id="detail-main-img" src="@Model.Images.First()" alt="@Model.Name" />
+        </div>
+        @if (Model.ImageItems.Count > 1)
+        {
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
+                @foreach (var img in Model.ImageItems)
+                {
+                    <button type="button"
+                            class="btn btn-outline btn-sm detail-thumb-btn"
+                            data-img="@img.ImageUrl"
+                            style="padding:4px;">
+                        <img src="@img.ImageUrl" alt="@Model.Name" style="width:54px; height:54px; object-fit:contain;" />
+                    </button>
+                }
+            </div>
+        }
     </div>
 
     <div class="card">
@@ -46,6 +62,7 @@
                     {
                         var v = Model.Variants[i];
                         var label = string.Join(" - ", new[] { v.Size, v.Color }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                        var vImg = Model.ImageItems.FirstOrDefault(img => img.VariantId == v.Id)?.ImageUrl;
                         <label class="variant-option @(i == 0 ? "selected" : "")">
                             <span style="display:flex; align-items:center; gap:10px;">
                                 <input type="radio"
@@ -54,7 +71,8 @@
                                        checked="@(i == 0)"
                                        data-price="@v.Price"
                                        data-sku="@v.Sku"
-                                       data-stock="@v.AvailableStock" />
+                                       data-stock="@v.AvailableStock"
+                                       data-image="@(vImg ?? "")" />
                                 <span>
                                     <strong>@(string.IsNullOrWhiteSpace(label) ? v.Sku : label)</strong>
                                     <span class="text-muted" style="font-size:0.82rem; display:block;">SKU: @v.Sku • @v.WeightGram g</span>

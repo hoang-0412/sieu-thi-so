@@ -24,7 +24,7 @@ public class ExpiredOrderCleanupService : BackgroundService
                 var count = await orderService.CancelExpiredOnlineOrdersAsync(stoppingToken);
                 if (count > 0)
                 {
-                    _logger.LogInformation("BR-02: Auto-cancelled {Count} expired unpaid online orders.", count);
+                    _logger.LogInformation("Auto-cancelled {Count} expired unpaid online orders.", count);
                 }
             }
             catch (Exception ex)

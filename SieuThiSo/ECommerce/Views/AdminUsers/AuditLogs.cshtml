@@ -1,0 +1,50 @@
+@model List<AuditLog>
+@{
+    ViewData["Title"] = "Nhật ký hoạt động hệ thống";
+    string? actionFilter = ViewBag.ActionFilter;
+    var distinctActions = ViewBag.DistinctActions as List<string> ?? [];
+}
+
+<partial name="_AdminNav" />
+
+<div class="card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <h2 style="margin:0;">🛡 Nhật ký hoạt động hệ thống</h2>
+    <form method="get" style="display:flex; gap:8px;">
+        <select name="actionFilter" class="form-control" style="width:220px;" onchange="this.form.submit()">
+            <option value="">-- Tất cả thao tác --</option>
+            @foreach (var act in distinctActions)
+            {
+                <option value="@act" selected="@(actionFilter == act)">@DomainDisplayExtensions.FormatAuditAction(act)</option>
+            }
+        </select>
+        <a class="btn btn-outline" asp-controller="AdminUsers" asp-action="AuditLogs">Tất cả</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Thời gian</th>
+                <th>Thao tác</th>
+                <th>Đối tượng</th>
+                <th>Người thực hiện</th>
+                <th>Dữ liệu cũ</th>
+                <th>Dữ liệu mới</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var log in Model)
+            {
+                <tr>
+                    <td style="font-size:0.82rem; white-space:nowrap;">@log.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</td>
+                    <td><span class="badge badge-dark">@DomainDisplayExtensions.FormatAuditAction(log.Action)</span></td>
+                    <td style="font-size:0.82rem;">@log.EntityName</td>
+                    <td style="font-size:0.84rem;">@(log.User?.FullName ?? "Hệ thống")</td>
+                    <td style="font-size:0.78rem; max-width:240px; word-break:break-word;"><code>@(log.OldValues ?? "-")</code></td>
+                    <td style="font-size:0.78rem; max-width:240px; word-break:break-word;"><code>@(log.NewValues ?? "-")</code></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

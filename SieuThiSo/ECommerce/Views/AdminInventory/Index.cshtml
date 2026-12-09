@@ -7,13 +7,40 @@
 
 <div class="card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
     <div>
-        <h2 style="margin:0;">🏭 Quản lý tồn kho & Kiểm kê</h2>
-        <span class="text-muted">Cảnh báo tự động khi Khả dụng ≤ Ngưỡng tối thiểu</span>
+        <h2 style="margin:0;">🏭 Quản lý tồn kho &amp; Kiểm kê</h2>
+        <span class="text-muted">Cảnh báo tự động khi khả dụng đạt ngưỡng tối thiểu</span>
     </div>
-    <div style="display:flex; gap:8px;">
-        <a class="btn @(Model.OnlyLowStock ? "btn-outline" : "btn-primary")" asp-controller="AdminInventory" asp-action="Index" asp-route-onlyLowStock="false">Tất cả mặt hàng</a>
-        <a class="btn @(Model.OnlyLowStock ? "btn-danger" : "btn-outline")" asp-controller="AdminInventory" asp-action="Index" asp-route-onlyLowStock="true">⚠ Chỉ xem sắp hết hàng</a>
-    </div>
+    <form method="get" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <input name="q" value="@Model.Q" class="form-control" style="width:200px;" placeholder="Tìm tên SP hoặc SKU..." />
+        <input type="hidden" name="onlyLowStock" value="@Model.OnlyLowStock.ToString().ToLower()" />
+        <button type="submit" class="btn btn-outline">Tìm kiếm</button>
+        <a class="btn @(Model.OnlyLowStock ? "btn-outline" : "btn-primary")" asp-controller="AdminInventory" asp-action="Index" asp-route-onlyLowStock="false" asp-route-q="@Model.Q">Tất cả mặt hàng</a>
+        <a class="btn @(Model.OnlyLowStock ? "btn-danger" : "btn-outline")" asp-controller="AdminInventory" asp-action="Index" asp-route-onlyLowStock="true" asp-route-q="@Model.Q">⚠ Sắp hết hàng</a>
+    </form>
+</div>
+
+<div class="card" style="margin-bottom:18px;">
+    <h3 style="margin-top:0;">📥 Lập phiếu nhập kho nhiều mặt hàng</h3>
+    <form asp-controller="AdminInventory" asp-action="BatchStockIn" method="post">
+        @Html.AntiForgeryToken()
+        <div id="batch-lines" style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;">
+            <div class="grid-3 batch-line" style="align-items:center;">
+                <select name="VariantIds" class="form-control" required>
+                    <option value="">-- Chọn sản phẩm nhập kho --</option>
+                    @foreach (var item in Model.Items)
+                    {
+                        <option value="@item.VariantId">@item.Sku — @item.ProductName (@item.VariantInfo)</option>
+                    }
+                </select>
+                <input name="Quantities" type="number" min="1" value="10" class="form-control" placeholder="Số lượng nhập" required />
+                <button type="button" class="btn btn-outline btn-sm" onclick="addBatchLine()">+ Thêm dòng mặt hàng</button>
+            </div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <input name="SupplierNote" class="form-control" style="flex:1; min-width:220px;" placeholder="Số phiếu / Ghi chú nhà cung cấp..." />
+            <button type="submit" class="btn btn-success">Lưu phiếu nhập kho</button>
+        </div>
+    </form>
 </div>
 
 <div class="card table-wrap" style="margin-bottom:22px;">
@@ -26,7 +53,7 @@
                 <th>Đang giữ</th>
                 <th>Khả dụng</th>
                 <th>Ngưỡng min</th>
-                <th>Nhập kho</th>
+                <th>Nhập nhanh</th>
                 <th>Kiểm kê / Điều chỉnh</th>
             </tr>
         </thead>
@@ -50,7 +77,7 @@
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="variantId" value="@item.VariantId" />
                             <input type="number" name="quantity" value="10" min="1" class="form-control" style="width:70px;" />
-                            <input type="text" name="note" placeholder="Phiếu nhập" class="form-control" style="width:110px;" />
+                            <input type="text" name="note" placeholder="Phiếu nhập" class="form-control" style="width:105px;" />
                             <button type="submit" class="btn btn-success btn-sm">+ Nhập</button>
                         </form>
                     </td>
@@ -70,8 +97,42 @@
     </table>
 </div>
 
+@if (Model.ActiveReservations.Count > 0)
+{
+    <div class="card table-wrap" style="margin-bottom:22px;">
+        <h3 style="margin-top:0;">🔒 Hàng đang giữ cho đơn chưa xuất kho</h3>
+        <table class="table">
+            <thead><tr><th>Mã đơn</th><th>Sản phẩm</th><th>Số lượng giữ</th><th>Hạn giữ</th></tr></thead>
+            <tbody>
+                @foreach (var r in Model.ActiveReservations)
+                {
+                    <tr>
+                        <td><a asp-controller="AdminOrders" asp-action="Detail" asp-route-orderCode="@r.Order.OrderCode"><strong>@r.Order.OrderCode</strong></a></td>
+                        <td><code>@r.Variant.Sku</code> • @r.Variant.Product.Name</td>
+                        <td><strong>@r.Quantity</strong></td>
+                        <td>@r.ExpiresAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
 <div class="card table-wrap">
-    <h3 style="margin-top:0;">Lịch sử biến động kho gần đây</h3>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h3 style="margin:0;">Lịch sử biến động kho gần đây</h3>
+        <form method="get" style="display:flex; gap:8px; align-items:center;">
+            <input type="hidden" name="q" value="@Model.Q" />
+            <input type="hidden" name="onlyLowStock" value="@Model.OnlyLowStock.ToString().ToLower()" />
+            <select name="movementType" class="form-control" style="width:190px;" onchange="this.form.submit()">
+                <option value="">-- Tất cả loại phiếu --</option>
+                @foreach (var mt in Enum.GetValues<StockMovementType>())
+                {
+                    <option value="@((byte)mt)" selected="@(Model.MovementTypeFilter == (byte)mt)">@mt.ToVietnamese()</option>
+                }
+            </select>
+        </form>
+    </div>
     <table class="table">
         <thead><tr><th>Thời gian</th><th>SKU / Sản phẩm</th><th>Loại</th><th>Thay đổi</th><th>Ghi chú</th><th>Người thao tác</th></tr></thead>
         <tbody>
@@ -89,3 +150,18 @@
         </tbody>
     </table>
 </div>
+
+@section Scripts {
+<script>
+function addBatchLine() {
+    const container = document.getElementById('batch-lines');
+    const first = container.querySelector('.batch-line');
+    const clone = first.cloneNode(true);
+    const btn = clone.querySelector('button');
+    btn.textContent = 'Xóa dòng';
+    btn.className = 'btn btn-danger btn-sm';
+    btn.onclick = () => clone.remove();
+    container.appendChild(clone);
+}
+</script>
+}

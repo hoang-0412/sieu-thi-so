@@ -1,33 +1,44 @@
-using ECommerce.Models;
 using ECommerce.Services;
+using ECommerce.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace ECommerce.Controllers;
 
 [Authorize(Policy = "AdminOnly")]
 public class AdminUsersController : Controller
 {
-    private readonly EcommerceDbContext _db;
     private readonly AuthService _authService;
+    private readonly AuditService _auditService;
 
-    public AdminUsersController(EcommerceDbContext db, AuthService authService)
+    public AdminUsersController(AuthService authService, AuditService auditService)
     {
-        _db = db;
         _authService = authService;
+        _auditService = auditService;
     }
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? q = null, string? role = null)
     {
-        var users = await _db.Users
-            .AsNoTracking()
-            .Include(u => u.Roles)
-            .OrderByDescending(u => u.CreatedAt)
-            .ToListAsync();
-
-        ViewBag.AllRoles = await _db.Roles.AsNoTracking().OrderBy(r => r.Id).ToListAsync();
+        var users = await _authService.SearchUsersAsync(q, role);
+        ViewBag.AllRoles = await _authService.GetAllRolesAsync();
+        ViewBag.Query = q;
+        ViewBag.RoleFilter = role;
         return View(users);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateUser(AdminCreateUserViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Vui lòng nhập đầy đủ thông tin tài khoản hợp lệ.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var res = await _authService.CreateUserByAdminAsync(this.GetUserId()!.Value, model);
+        this.SetFlash(res);
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
@@ -35,7 +46,25 @@ public class AdminUsersController : Controller
     public async Task<IActionResult> ToggleRole(Guid userId, string roleName, bool grant)
     {
         var res = await _authService.AssignRoleAsync(this.GetUserId()!.Value, userId, roleName, grant);
-        TempData[res.Success ? "Success" : "Error"] = res.Message;
+        this.SetFlash(res);
         return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetStatus(Guid userId, bool isActive, bool unlockLockout = true)
+    {
+        var res = await _authService.SetUserActiveAndUnlockAsync(this.GetUserId()!.Value, userId, isActive, unlockLockout);
+        this.SetFlash(res);
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> AuditLogs(string? actionFilter = null)
+    {
+        var logs = await _auditService.GetRecentLogsAsync(actionFilter);
+        ViewBag.ActionFilter = actionFilter;
+        ViewBag.DistinctActions = await _auditService.GetDistinctActionsAsync();
+        return View(logs);
     }
 }

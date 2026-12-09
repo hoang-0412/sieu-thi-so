@@ -13,30 +13,24 @@ public class CartController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index()
-    {
-        var model = await _cartService.GetCartViewModelAsync(this.GetUserId());
-        return View(model);
-    }
+    public async Task<IActionResult> Index() =>
+        View(await _cartService.GetCartViewModelAsync(this.GetUserId()));
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Add(Guid variantId, int quantity = 1, string? returnUrl = null)
     {
-        var res = await _cartService.AddToCartAsync(this.GetUserId(), variantId, quantity);
-        TempData[res.Success ? "Success" : "Error"] = res.Message;
-
-        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
-            return Redirect(returnUrl);
-        return RedirectToAction(nameof(Index));
+        this.SetFlash(await _cartService.AddToCartAsync(this.GetUserId(), variantId, quantity));
+        return !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+            ? Redirect(returnUrl)
+            : RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Update(Guid cartItemId, int quantity)
     {
-        var res = await _cartService.UpdateQuantityAsync(this.GetUserId(), cartItemId, quantity);
-        TempData[res.Success ? "Success" : "Error"] = res.Message;
+        this.SetFlash(await _cartService.UpdateQuantityAsync(this.GetUserId(), cartItemId, quantity));
         return RedirectToAction(nameof(Index));
     }
 
@@ -44,15 +38,19 @@ public class CartController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Remove(Guid cartItemId)
     {
-        var res = await _cartService.RemoveItemAsync(this.GetUserId(), cartItemId);
-        TempData[res.Success ? "Success" : "Error"] = res.Message;
+        this.SetFlash(await _cartService.RemoveItemAsync(this.GetUserId(), cartItemId));
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Clear()
+    {
+        this.SetFlash(await _cartService.ClearCartAsync(this.GetUserId()));
         return RedirectToAction(nameof(Index));
     }
 
     [HttpGet]
-    public async Task<IActionResult> Count()
-    {
-        var count = await _cartService.GetCartItemCountAsync(this.GetUserId());
-        return Json(new { count });
-    }
+    public async Task<IActionResult> Count() =>
+        Json(new { count = await _cartService.GetCartItemCountAsync(this.GetUserId()) });
 }

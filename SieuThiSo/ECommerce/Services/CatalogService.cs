@@ -139,7 +139,7 @@ public class CatalogService
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(3);
 
-            // BR-09: Discontinued & Draft products must NOT appear in storefront search
+            // Only Active products appear in storefront search
             var query = QueryProductCards((byte)ProductStatus.Active);
 
             if (!string.IsNullOrWhiteSpace(filter.Q))
@@ -208,7 +208,7 @@ public class CatalogService
 
     public async Task<ProductDetailViewModel?> GetProductBySlugAsync(string slug)
     {
-        // BR-09: Only Active products are visible on storefront
+        // Only Active products are visible on storefront
         var product = await _db.Products
             .AsNoTracking()
             .Include(p => p.Brand)
@@ -242,6 +242,17 @@ public class CatalogService
                 .ThenBy(i => i.DisplayOrder)
                 .Select(i => i.ImageUrl)
                 .DefaultIfEmpty("/images/products/default.svg")
+                .ToList(),
+            ImageItems = product.ProductImages
+                .OrderByDescending(i => i.IsPrimary)
+                .ThenBy(i => i.DisplayOrder)
+                .Select(i => new ProductImageItemVm
+                {
+                    Id = i.Id,
+                    ImageUrl = i.ImageUrl,
+                    IsPrimary = i.IsPrimary,
+                    VariantId = i.VariantId
+                })
                 .ToList(),
             Variants = product.ProductVariants
                 .Where(v => v.IsActive)
@@ -500,7 +511,7 @@ public class CatalogService
         variant.IsActive = isActive;
         variant.UpdatedAt = DateTime.UtcNow;
 
-        // BR-03 & Section 8 Audit: Price changes are logged, old orders keep snapshot UnitPrice
+        // Price changes are logged while existing orders keep snapshot UnitPrice
         _auditService.AddLog(actorUserId, "UpdatePrice", "ProductVariant", variant.Id.ToString(),
             new { variant.Sku, Price = oldPrice, IsActive = oldActive },
             new { variant.Sku, Price = newPrice, IsActive = isActive });
@@ -510,11 +521,113 @@ public class CatalogService
         return ServiceResult.Ok($"Đã cập nhật giá SKU {variant.Sku} thành {newPrice:N0}₫ (không ảnh hưởng đơn cũ).");
     }
 
-    public async Task<List<Category>> GetAllCategoriesFlatAsync() =>
-        await _db.Categories.AsNoTracking().OrderBy(c => c.DisplayOrder).ThenBy(c => c.Name).ToListAsync();
+    public async Task<ServiceResult> UpdateVariantAsync(Guid actorUserId, AdminVariantUpdateViewModel model)
+    {
+        if (model.Price < 0) return ServiceResult.Fail("Giá bán không được âm.");
+        var variant = await _db.ProductVariants.FirstOrDefaultAsync(v => v.Id == model.VariantId && v.ProductId == model.ProductId);
+        if (variant is null) return ServiceResult.Fail("Không tìm thấy biến thể.");
 
-    public async Task<List<Brand>> GetAllBrandsAsync() =>
-        await _db.Brands.AsNoTracking().OrderBy(b => b.Name).ToListAsync();
+        var sku = model.Sku.Trim().ToUpperInvariant();
+        if (await _db.ProductVariants.AnyAsync(v => v.Sku == sku && v.Id != variant.Id))
+            return ServiceResult.Fail($"Mã SKU {sku} đã tồn tại.");
+
+        var oldPrice = variant.Price;
+        var oldSku = variant.Sku;
+        variant.Sku = sku;
+        variant.Size = model.Size?.Trim();
+        variant.Color = model.Color?.Trim();
+        variant.Price = model.Price;
+        variant.WeightGram = model.WeightGram;
+        variant.IsActive = model.IsActive;
+        variant.UpdatedAt = DateTime.UtcNow;
+
+        if (oldPrice != model.Price)
+        {
+            _auditService.AddLog(actorUserId, "UpdatePrice", "ProductVariant", variant.Id.ToString(),
+                new { Sku = oldSku, Price = oldPrice }, new { Sku = sku, Price = model.Price });
+        }
+
+        await _db.SaveChangesAsync();
+        InvalidateCatalogCache();
+        return ServiceResult.Ok($"Đã cập nhật phiên bản {sku}.");
+    }
+
+    public async Task<ServiceResult> ChangeProductStatusAsync(Guid actorUserId, Guid productId, ProductStatus status)
+    {
+        var product = await _db.Products.FirstOrDefaultAsync(p => p.Id == productId);
+        if (product is null) return ServiceResult.Fail("Không tìm thấy sản phẩm.");
+
+        var oldStatus = product.Status;
+        product.Status = (byte)status;
+        product.UpdatedAt = DateTime.UtcNow;
+
+        if (oldStatus != product.Status)
+        {
+            _auditService.AddLog(actorUserId, "ChangeProductStatus", "Product", product.Id.ToString(),
+                new { Status = oldStatus }, new { Status = product.Status });
+        }
+
+        await _db.SaveChangesAsync();
+        InvalidateCatalogCache();
+        return ServiceResult.Ok($"Đã chuyển trạng thái sản phẩm sang {status.ToVietnamese()}.");
+    }
+
+    public async Task<ServiceResult> AddProductImageAsync(Guid productId, string imageUrl, Guid? variantId, bool isPrimary)
+    {
+        var product = await _db.Products.Include(p => p.ProductImages).FirstOrDefaultAsync(p => p.Id == productId);
+        if (product is null) return ServiceResult.Fail("Không tìm thấy sản phẩm.");
+
+        var makePrimary = isPrimary || product.ProductImages.Count == 0;
+        if (makePrimary)
+        {
+            foreach (var img in product.ProductImages) img.IsPrimary = false;
+        }
+
+        _db.ProductImages.Add(new ProductImage
+        {
+            Id = Guid.NewGuid(),
+            ProductId = productId,
+            VariantId = variantId,
+            ImageUrl = imageUrl.Trim(),
+            IsPrimary = makePrimary,
+            DisplayOrder = product.ProductImages.Count + 1
+        });
+
+        await _db.SaveChangesAsync();
+        InvalidateCatalogCache();
+        return ServiceResult.Ok("Đã thêm ảnh sản phẩm.");
+    }
+
+    public async Task<ServiceResult> SetPrimaryImageAsync(Guid productId, Guid imageId)
+    {
+        var images = await _db.ProductImages.Where(i => i.ProductId == productId).ToListAsync();
+        var target = images.FirstOrDefault(i => i.Id == imageId);
+        if (target is null) return ServiceResult.Fail("Không tìm thấy ảnh.");
+
+        foreach (var img in images) img.IsPrimary = img.Id == imageId;
+        await _db.SaveChangesAsync();
+        InvalidateCatalogCache();
+        return ServiceResult.Ok("Đã đặt làm ảnh đại diện.");
+    }
+
+    public async Task<ServiceResult> DeleteProductImageAsync(Guid productId, Guid imageId)
+    {
+        var images = await _db.ProductImages.Where(i => i.ProductId == productId).OrderBy(i => i.DisplayOrder).ToListAsync();
+        var target = images.FirstOrDefault(i => i.Id == imageId);
+        if (target is null) return ServiceResult.Fail("Không tìm thấy ảnh.");
+
+        var wasPrimary = target.IsPrimary;
+        _db.ProductImages.Remove(target);
+        if (wasPrimary)
+        {
+            var next = images.FirstOrDefault(i => i.Id != imageId);
+            if (next is not null) next.IsPrimary = true;
+        }
+
+        await _db.SaveChangesAsync();
+        InvalidateCatalogCache();
+        return ServiceResult.Ok("Đã xóa ảnh sản phẩm.");
+    }
 
     private IQueryable<Product> QueryProductCards(byte status) =>
         _db.Products

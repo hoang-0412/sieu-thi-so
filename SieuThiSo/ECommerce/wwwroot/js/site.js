@@ -16,6 +16,11 @@ document.addEventListener("DOMContentLoaded", function () {
             const price = Number(radio.dataset.price || 0);
             const sku = radio.dataset.sku || "";
             const stock = Number(radio.dataset.stock || 0);
+            const vImg = radio.dataset.image || "";
+            const mainImg = document.getElementById("detail-main-img");
+            if (mainImg && vImg) {
+                mainImg.src = vImg;
+            }
 
             if (priceDisplay) priceDisplay.textContent = price.toLocaleString("vi-VN") + "₫";
             if (skuDisplay) skuDisplay.textContent = "SKU: " + sku;
@@ -37,6 +42,14 @@ document.addEventListener("DOMContentLoaded", function () {
             if (r.checked) updateVariantUI(r);
         });
     }
+
+    // Gallery thumbnail switcher
+    const mainImgEl = document.getElementById("detail-main-img");
+    document.querySelectorAll(".detail-thumb-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            if (mainImgEl && btn.dataset.img) mainImgEl.src = btn.dataset.img;
+        });
+    });
 
     // Checkout live quote & saved address autofill
     const checkoutForm = document.getElementById("checkout-form");

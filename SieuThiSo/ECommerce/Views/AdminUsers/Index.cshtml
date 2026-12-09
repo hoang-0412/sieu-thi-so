@@ -2,67 +2,121 @@
 @{
     ViewData["Title"] = "Quản lý người dùng & Phân quyền";
     var allRoles = ViewBag.AllRoles as List<Role> ?? [];
+    string? q = ViewBag.Query;
+    string? roleFilter = ViewBag.RoleFilter;
 }
 
 <partial name="_AdminNav" />
 
-<div class="card table-wrap">
-    <h2 style="margin-top:0;">👥 Quản lý người dùng &amp; Phân quyền</h2>
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Họ tên</th>
-                <th>Email / SĐT</th>
-                <th>Xác thực</th>
-                <th>Vai trò hiện tại</th>
-                <th>Cấp / Gỡ vai trò</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var u in Model)
-            {
-                string RoleLabel(string rName) => rName switch
-                {
-                    RoleNames.Customer => "Khách hàng",
-                    RoleNames.Sales => "Bán hàng",
-                    RoleNames.Warehouse => "Kho vận",
-                    RoleNames.Admin => "Quản trị viên",
-                    _ => rName
-                };
-                <tr>
-                    <td><strong>@u.FullName</strong></td>
-                    <td>
-                        <div>@u.Email</div>
-                        <div class="text-muted" style="font-size:0.8rem;">@(u.PhoneNumber ?? "-")</div>
-                    </td>
-                    <td>
-                        <span class="badge @(u.IsEmailConfirmed ? "badge-success" : "badge-warning")">@(u.IsEmailConfirmed ? "Đã xác thực" : "Chưa xác thực")</span>
-                    </td>
-                    <td>
-                        @foreach (var r in u.Roles)
-                        {
-                            <span class="badge badge-primary">@RoleLabel(r.Name)</span>
-                        }
-                    </td>
-                    <td>
-                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                            @foreach (var role in allRoles)
-                            {
-                                var hasRole = u.Roles.Any(r => r.Id == role.Id);
-                                <form asp-controller="AdminUsers" asp-action="ToggleRole" method="post">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="userId" value="@u.Id" />
-                                    <input type="hidden" name="roleName" value="@role.Name" />
-                                    <input type="hidden" name="grant" value="@((!hasRole).ToString().ToLower())" />
-                                    <button type="submit" class="btn btn-sm @(hasRole ? "btn-primary" : "btn-outline")">
-                                        @(hasRole ? "✓ " : "+ ")@RoleLabel(role.Name)
-                                    </button>
-                                </form>
-                            }
-                        </div>
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
+<div class="checkout-grid">
+    <div style="display:flex; flex-direction:column; gap:16px;">
+        <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <form method="get" style="display:flex; gap:8px; flex-wrap:wrap;">
+                <input name="q" value="@q" class="form-control" style="width:220px;" placeholder="Tìm tên, email, SĐT..." />
+                <select name="role" class="form-control" style="width:170px;">
+                    <option value="">-- Tất cả vai trò --</option>
+                    @foreach (var r in allRoles)
+                    {
+                        <option value="@r.Name" selected="@(roleFilter == r.Name)">@RoleNames.ToVietnamese(r.Name)</option>
+                    }
+                </select>
+                <button type="submit" class="btn btn-primary">Lọc</button>
+            </form>
+        </div>
+
+        <div class="card table-wrap">
+            <h2 style="margin-top:0;">👥 Danh sách người dùng (@Model.Count)</h2>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Tài khoản</th>
+                        <th>Trạng thái</th>
+                        <th>Phân quyền</th>
+                        <th>Khóa / Mở</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in Model)
+                    {
+                        var isLockedOut = u.LockoutEnd.HasValue && u.LockoutEnd.Value > DateTimeOffset.UtcNow;
+                        <tr>
+                            <td>
+                                <strong>@u.FullName</strong>
+                                <div class="text-muted" style="font-size:0.82rem;">@u.Email • @(u.PhoneNumber ?? "-")</div>
+                            </td>
+                            <td>
+                                <span class="badge @(u.IsActive ? "badge-success" : "badge-danger")">@(u.IsActive ? "Hoạt động" : "Đã khóa")</span>
+                                @if (isLockedOut)
+                                {
+                                    <div><span class="badge badge-warning">Đang tạm khóa đăng nhập</span></div>
+                                }
+                                <div style="margin-top:4px;">
+                                    <span class="badge @(u.IsEmailConfirmed ? "badge-info" : "badge-secondary")">@(u.IsEmailConfirmed ? "Email đã xác thực" : "Email chưa xác thực")</span>
+                                </div>
+                            </td>
+                            <td>
+                                <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                                    @foreach (var role in allRoles)
+                                    {
+                                        var hasRole = u.Roles.Any(r => r.Id == role.Id);
+                                        <form asp-controller="AdminUsers" asp-action="ToggleRole" method="post">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="userId" value="@u.Id" />
+                                            <input type="hidden" name="roleName" value="@role.Name" />
+                                            <input type="hidden" name="grant" value="@((!hasRole).ToString().ToLower())" />
+                                            <button type="submit" class="btn btn-sm @(hasRole ? "btn-primary" : "btn-outline")">
+                                                @(hasRole ? "✓ " : "+ ")@RoleNames.ToVietnamese(role.Name)
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                @if (u.IsActive && !isLockedOut)
+                                {
+                                    <form asp-controller="AdminUsers" asp-action="SetStatus" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="userId" value="@u.Id" />
+                                        <input type="hidden" name="isActive" value="false" />
+                                        <button type="submit" class="btn btn-danger btn-sm">Khóa</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <form asp-controller="AdminUsers" asp-action="SetStatus" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="userId" value="@u.Id" />
+                                        <input type="hidden" name="isActive" value="true" />
+                                        <input type="hidden" name="unlockLockout" value="true" />
+                                        <button type="submit" class="btn btn-success btn-sm">Mở khóa</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">+ Tạo tài khoản nhân viên / người dùng</h3>
+        <form asp-controller="AdminUsers" asp-action="CreateUser" method="post">
+            @Html.AntiForgeryToken()
+            <div class="form-group"><label>Họ và tên</label><input name="FullName" class="form-control" required /></div>
+            <div class="form-group"><label>Email</label><input name="Email" type="email" class="form-control" required /></div>
+            <div class="form-group"><label>Số điện thoại</label><input name="PhoneNumber" class="form-control" /></div>
+            <div class="form-group"><label>Mật khẩu khởi tạo</label><input name="Password" type="password" class="form-control" required minlength="6" /></div>
+            <div class="form-group">
+                <label>Vai trò ban đầu</label>
+                <select name="RoleName" class="form-control">
+                    @foreach (var r in allRoles)
+                    {
+                        <option value="@r.Name">@RoleNames.ToVietnamese(r.Name)</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Tạo tài khoản</button>
+        </form>
+    </div>
 </div>

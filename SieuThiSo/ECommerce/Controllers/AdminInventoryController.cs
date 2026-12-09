@@ -1,4 +1,5 @@
 using ECommerce.Services;
+using ECommerce.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,18 +15,26 @@ public class AdminInventoryController : Controller
         _inventoryService = inventoryService;
     }
 
-    public async Task<IActionResult> Index(bool onlyLowStock = false)
-    {
-        var model = await _inventoryService.GetInventoryPageAsync(onlyLowStock);
-        return View(model);
-    }
+    public async Task<IActionResult> Index(bool onlyLowStock = false, string? q = null, byte? movementType = null) =>
+        View(await _inventoryService.GetInventoryPageAsync(onlyLowStock, q, movementType));
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> StockIn(Guid variantId, int quantity, string? note)
     {
-        var res = await _inventoryService.CreateStockReceiptAsync(this.GetUserId()!.Value, variantId, quantity, note);
-        TempData[res.Success ? "Success" : "Error"] = res.Message;
+        this.SetFlash(await _inventoryService.CreateStockReceiptAsync(this.GetUserId()!.Value, variantId, quantity, note));
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BatchStockIn(StockReceiptBatchViewModel model)
+    {
+        var lines = model.VariantIds
+            .Zip(model.Quantities, (vid, qty) => new StockReceiptBatchLineViewModel { VariantId = vid, Quantity = qty })
+            .ToList();
+
+        this.SetFlash(await _inventoryService.CreateBatchStockReceiptAsync(this.GetUserId()!.Value, lines, model.SupplierNote));
         return RedirectToAction(nameof(Index));
     }
 
@@ -33,8 +42,7 @@ public class AdminInventoryController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Adjust(Guid variantId, int newQuantityOnHand, int minThreshold, string reason)
     {
-        var res = await _inventoryService.AdjustStockAsync(this.GetUserId()!.Value, variantId, newQuantityOnHand, minThreshold, reason);
-        TempData[res.Success ? "Success" : "Error"] = res.Message;
+        this.SetFlash(await _inventoryService.AdjustStockAsync(this.GetUserId()!.Value, variantId, newQuantityOnHand, minThreshold, reason));
         return RedirectToAction(nameof(Index));
     }
 }

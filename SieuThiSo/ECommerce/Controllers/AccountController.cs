@@ -144,6 +144,40 @@ public class AccountController : Controller
     [Authorize]
     [HttpPost]
     [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateProfile(UpdateProfileViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Vui lòng nhập đầy đủ họ tên và số điện thoại hợp lệ.";
+            return RedirectToAction(nameof(Profile));
+        }
+
+        this.SetFlash(await _authService.UpdateProfileAsync(this.GetUserId()!.Value, model));
+        return RedirectToAction(nameof(Profile));
+    }
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResendConfirmEmail()
+    {
+        var res = await _authService.CreateEmailConfirmationTokenForUserAsync(this.GetUserId()!.Value);
+        if (!res.Success || string.IsNullOrEmpty(res.Data))
+        {
+            TempData["Error"] = res.Message;
+            return RedirectToAction(nameof(Profile));
+        }
+
+        var confirmUrl = Url.Action(nameof(ConfirmEmail), "Account", new { token = res.Data }, Request.Scheme);
+        TempData["Info"] = "Liên kết xác thực email đã sẵn sàng.";
+        TempData["SimulatedEmailLink"] = confirmUrl;
+        TempData["SimulatedEmailLabel"] = "Xác thực Email tài khoản ngay";
+        return RedirectToAction(nameof(Profile));
+    }
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
     {
         if (!ModelState.IsValid)
@@ -151,8 +185,7 @@ public class AccountController : Controller
             TempData["Error"] = "Dữ liệu đổi mật khẩu không hợp lệ.";
             return RedirectToAction(nameof(Profile));
         }
-        var res = await _authService.ChangePasswordAsync(this.GetUserId()!.Value, model.CurrentPassword, model.NewPassword);
-        TempData[res.Success ? "Success" : "Error"] = res.Message;
+        this.SetFlash(await _authService.ChangePasswordAsync(this.GetUserId()!.Value, model.CurrentPassword, model.NewPassword));
         return RedirectToAction(nameof(Profile));
     }
 
@@ -166,8 +199,7 @@ public class AccountController : Controller
             TempData["Error"] = "Vui lòng nhập đầy đủ thông tin địa chỉ.";
             return RedirectToAction(nameof(Profile));
         }
-        var res = await _authService.SaveAddressAsync(this.GetUserId()!.Value, model);
-        TempData[res.Success ? "Success" : "Error"] = res.Message;
+        this.SetFlash(await _authService.SaveAddressAsync(this.GetUserId()!.Value, model));
         return RedirectToAction(nameof(Profile));
     }
 
@@ -176,8 +208,7 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SetDefaultAddress(Guid addressId)
     {
-        var res = await _authService.SetDefaultAddressAsync(this.GetUserId()!.Value, addressId);
-        TempData[res.Success ? "Success" : "Error"] = res.Message;
+        this.SetFlash(await _authService.SetDefaultAddressAsync(this.GetUserId()!.Value, addressId));
         return RedirectToAction(nameof(Profile));
     }
 
@@ -186,8 +217,7 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteAddress(Guid addressId)
     {
-        var res = await _authService.DeleteAddressAsync(this.GetUserId()!.Value, addressId);
-        TempData[res.Success ? "Success" : "Error"] = res.Message;
+        this.SetFlash(await _authService.DeleteAddressAsync(this.GetUserId()!.Value, addressId));
         return RedirectToAction(nameof(Profile));
     }
 

@@ -1,10 +1,8 @@
-using ECommerce.Models;
 using ECommerce.Models.Enums;
 using ECommerce.Services;
 using ECommerce.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace ECommerce.Controllers;
 
@@ -14,18 +12,18 @@ public class CheckoutController : Controller
     private readonly CartService _cartService;
     private readonly OrderService _orderService;
     private readonly VoucherService _voucherService;
-    private readonly EcommerceDbContext _db;
+    private readonly AuthService _authService;
 
     public CheckoutController(
         CartService cartService,
         OrderService orderService,
         VoucherService voucherService,
-        EcommerceDbContext db)
+        AuthService authService)
     {
         _cartService = cartService;
         _orderService = orderService;
         _voucherService = voucherService;
-        _db = db;
+        _authService = authService;
     }
 
     [HttpGet]
@@ -39,13 +37,7 @@ public class CheckoutController : Controller
             return RedirectToAction("Index", "Catalog");
         }
 
-        var addresses = await _db.Addresses
-            .AsNoTracking()
-            .Where(a => a.UserId == userId)
-            .OrderByDescending(a => a.IsDefault)
-            .ThenByDescending(a => a.CreatedAt)
-            .ToListAsync();
-
+        var addresses = await _authService.GetAddressesAsync(userId);
         var defaultAddr = addresses.FirstOrDefault();
         var model = new CheckoutViewModel
         {
@@ -88,9 +80,7 @@ public class CheckoutController : Controller
 
         if (!ModelState.IsValid)
         {
-            model.Cart = await _cartService.GetCartViewModelAsync(userId);
-            model.SavedAddresses = await _db.Addresses.AsNoTracking().Where(a => a.UserId == userId).ToListAsync();
-            model.AvailableVouchers = await _voucherService.GetActivePublicVouchersAsync();
+            await PopulateCheckoutLookupsAsync(userId, model);
             return View("Index", model);
         }
 
@@ -98,9 +88,7 @@ public class CheckoutController : Controller
         if (!result.Success || result.Data is null)
         {
             TempData["Error"] = result.Message;
-            model.Cart = await _cartService.GetCartViewModelAsync(userId);
-            model.SavedAddresses = await _db.Addresses.AsNoTracking().Where(a => a.UserId == userId).ToListAsync();
-            model.AvailableVouchers = await _voucherService.GetActivePublicVouchersAsync();
+            await PopulateCheckoutLookupsAsync(userId, model);
             var quote = await _orderService.CalculateQuoteAsync(userId, model.Province, model.VoucherCode, model.PaymentMethod);
             model.EstimatedShippingFee = quote.ShippingFee;
             model.EstimatedDiscount = quote.DiscountAmount;
@@ -109,13 +97,30 @@ public class CheckoutController : Controller
         }
 
         var order = result.Data;
-        if (order.Status == (byte)OrderStatus.PendingPayment)
+        if (model.SaveNewAddress)
         {
-            TempData["Success"] = result.Message;
-            return RedirectToAction("Gateway", "Payment", new { orderCode = order.OrderCode });
+            await _authService.SaveAddressAsync(userId, new AddressFormViewModel
+            {
+                RecipientName = model.RecipientName,
+                PhoneNumber = model.PhoneNumber,
+                Province = model.Province,
+                District = model.District,
+                Ward = model.Ward,
+                StreetAddress = model.StreetAddress,
+                IsDefault = false
+            });
         }
 
         TempData["Success"] = result.Message;
-        return RedirectToAction("Detail", "MyOrders", new { orderCode = order.OrderCode });
+        return order.Status == (byte)OrderStatus.PendingPayment
+            ? RedirectToAction("Gateway", "Payment", new { orderCode = order.OrderCode })
+            : RedirectToAction("Detail", "MyOrders", new { orderCode = order.OrderCode });
+    }
+
+    private async Task PopulateCheckoutLookupsAsync(Guid userId, CheckoutViewModel model)
+    {
+        model.Cart = await _cartService.GetCartViewModelAsync(userId);
+        model.SavedAddresses = await _authService.GetAddressesAsync(userId);
+        model.AvailableVouchers = await _voucherService.GetActivePublicVouchersAsync();
     }
 }

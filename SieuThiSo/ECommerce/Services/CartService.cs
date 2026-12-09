@@ -260,6 +260,18 @@ public class CartService
         return ServiceResult.Ok("Đã xóa khỏi giỏ hàng.");
     }
 
+    public async Task<ServiceResult> ClearCartAsync(Guid? userId)
+    {
+        var cart = await GetOrCreateCartAsync(userId);
+        if (cart.CartItems.Count > 0)
+        {
+            _db.CartItems.RemoveRange(cart.CartItems);
+            cart.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+        }
+        return ServiceResult.Ok("Đã xóa toàn bộ sản phẩm khỏi giỏ hàng.");
+    }
+
     public async Task MergeGuestCartToUserAsync(Guid userId)
     {
         var context = _httpContextAccessor.HttpContext;

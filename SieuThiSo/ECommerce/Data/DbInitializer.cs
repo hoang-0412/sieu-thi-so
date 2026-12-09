@@ -107,14 +107,14 @@ public static class DbInitializer
 
             var adminUser = await db.Users.FirstAsync(u => u.Email == "admin@sieuthiso.vn");
 
-            // Seed 10 products across Active, Discontinued (BR-09), Draft
+            // Seed sample products across Active, Discontinued, and Draft statuses
             SeedProduct(db, adminUser.Id, "iPhone 16 Pro Max", "iphone-16-pro-max", bApple.Id,
                 new[] { catPhone, subIphone }, ProductStatus.Active, "/images/products/phone.svg",
                 "Chip A18 Pro mạnh mẽ, khung Titan siêu bền, camera 48MP ProRAW quay 4K 120fps.",
                 new (string Sku, string Size, string Color, decimal Price, int Weight, int Stock, int Min)[]
                 {
                     ("IP16PM-256-TI", "256GB", "Titan Sa Mạc", 31990000m, 227, 25, 5),
-                    ("IP16PM-512-BK", "512GB", "Titan Đen", 37490000m, 227, 4, 5) // Low stock demo!
+                    ("IP16PM-512-BK", "512GB", "Titan Đen", 37490000m, 227, 4, 5)
                 });
 
             SeedProduct(db, adminUser.Id, "Samsung Galaxy S25 Ultra", "samsung-galaxy-s25-ultra", bSamsung.Id,
@@ -158,7 +158,7 @@ public static class DbInitializer
                 new[]
                 {
                     ("SONY-XM5-BLK", "Standard", "Đen Nhám", 6990000m, 250, 30, 5),
-                    ("SONY-XM5-SLV", "Standard", "Bạc Platinum", 6990000m, 250, 3, 5) // Low stock demo!
+                    ("SONY-XM5-SLV", "Standard", "Bạc Platinum", 6990000m, 250, 3, 5)
                 });
 
             SeedProduct(db, adminUser.Id, "Chuột Logitech MX Master 3S", "logitech-mx-master-3s", bLogitech.Id,
@@ -288,7 +288,7 @@ public static class DbInitializer
             await db.SaveChangesAsync();
         }
 
-        // Seed 2 realistic sample orders so Dashboard, Reports, BR-05 & BR-07 work immediately
+        // Seed sample orders for reporting and order lifecycle verification
         if (!await db.Orders.AnyAsync())
         {
             var customer = await db.Users.FirstAsync(u => u.Email == "khachhang@sieuthiso.vn");
@@ -296,7 +296,7 @@ public static class DbInitializer
             var mouseVariant = await db.ProductVariants.FirstAsync(v => v.Sku == "LOGI-MX3S-GR");
             var iphoneVariant = await db.ProductVariants.FirstAsync(v => v.Sku == "IP16PM-256-TI");
 
-            // Order 1: Delivered 2 days ago (eligible for BR-07 7-day return demo!)
+            // Order 1: Delivered 2 days ago (within 7-day return window)
             var deliveredOrderId = Guid.NewGuid();
             var deliveredAt = DateTime.UtcNow.AddDays(-2);
             db.Orders.Add(new Order
@@ -360,7 +360,7 @@ public static class DbInitializer
                 new OrderStatusHistory { OrderId = deliveredOrderId, FromStatus = (byte)OrderStatus.Shipping, ToStatus = (byte)OrderStatus.Delivered, ChangedByUserId = sales.Id, Reason = "Giao thành công", ChangedAt = deliveredAt }
             );
 
-            // Order 2: PendingConfirmation COD > 5.000.000₫ (demos BR-05 call confirmation)
+            // Order 2: PendingConfirmation COD > 5.000.000₫
             var codOrderId = Guid.NewGuid();
             var codTime = DateTime.UtcNow.AddHours(-3);
             var ipInv = await db.InventoryItems.FirstAsync(i => i.VariantId == iphoneVariant.Id);
@@ -425,44 +425,6 @@ public static class DbInitializer
                 ChangedAt = codTime
             });
 
-            await db.SaveChangesAsync();
-        }
-
-        // Sanitize any legacy non-UI labels in previously seeded database rows
-        var legacyProducts = await db.Products
-            .Where(p => p.Name.Contains("Ngừng kinh doanh") || p.Name.Contains("Bản Nháp") || (p.Description != null && p.Description.Contains("BR-09")))
-            .ToListAsync();
-        foreach (var lp in legacyProducts)
-        {
-            if (lp.Slug == "iphone-13-mini-ngung-ban")
-            {
-                lp.Name = "iPhone 13 Mini";
-                lp.Description = "Phiên bản iPhone nhỏ gọn màn hình Super Retina XDR 5.4 inch, chip A15 Bionic.";
-            }
-            else if (lp.Slug == "galaxy-z-fold-7-draft")
-            {
-                lp.Name = "Galaxy Z Fold 7";
-            }
-        }
-
-        var legacyHistories = await db.OrderStatusHistories
-            .Where(h => h.Reason != null && (h.Reason.Contains("BR-0") || h.Reason.Contains("BR-1")))
-            .ToListAsync();
-        foreach (var lh in legacyHistories)
-        {
-            lh.Reason = System.Text.RegularExpressions.Regex.Replace(lh.Reason!, @"\s*\(BR-\d{2}\)", string.Empty).Trim();
-        }
-
-        var legacyPayments = await db.Payments
-            .Where(p => p.TransactionCode == "VNPAY-DEMO-001")
-            .ToListAsync();
-        foreach (var lpay in legacyPayments)
-        {
-            lpay.TransactionCode = "VNP202612070915";
-        }
-
-        if (legacyProducts.Count > 0 || legacyHistories.Count > 0 || legacyPayments.Count > 0)
-        {
             await db.SaveChangesAsync();
         }
     }

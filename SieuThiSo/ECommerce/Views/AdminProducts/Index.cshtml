@@ -9,7 +9,7 @@
 
 <div class="card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
     <form method="get" style="display:flex; gap:10px; flex-wrap:wrap;">
-        <input name="q" value="@q" class="form-control" style="width:240px;" placeholder="Tên sản phẩm, SKU..." />
+        <input name="q" value="@q" class="form-control" style="width:240px;" placeholder="Tên sản phẩm, mã hàng..." />
         <select name="status" class="form-control" style="width:180px;">
             <option value="">-- Tất cả trạng thái --</option>
             <option value="0" selected="@(statusFilter == 0)">Nháp</option>
@@ -28,7 +28,7 @@
                 <th>Sản phẩm</th>
                 <th>Thương hiệu</th>
                 <th>Trạng thái</th>
-                <th>Biến thể / Giá</th>
+                <th>Phiên bản / Giá</th>
                 <th>Tổng khả dụng</th>
                 <th></th>
             </tr>
@@ -38,16 +38,28 @@
             {
                 var st = (ProductStatus)p.Status;
                 var avail = p.ProductVariants.Where(v => v.InventoryItem != null).Sum(v => v.InventoryItem!.QuantityOnHand - v.InventoryItem.QuantityReserved);
+                var thumb = p.ProductImages.OrderByDescending(i => i.IsPrimary).Select(i => i.ImageUrl).FirstOrDefault() ?? "/images/products/default.svg";
                 <tr>
                     <td>
-                        <strong>@p.Name</strong>
-                        <div class="text-muted" style="font-size:0.8rem;">/@p.Slug</div>
+                        <div style="display:flex; gap:10px; align-items:center;">
+                            <img src="@thumb" alt="@p.Name" style="width:44px; height:44px; object-fit:contain; background:#f8fafc; border-radius:6px; padding:3px;" />
+                            <div>
+                                <strong>@p.Name</strong>
+                                <div class="text-muted" style="font-size:0.8rem;">/@p.Slug</div>
+                            </div>
+                        </div>
                     </td>
                     <td>@(p.Brand?.Name ?? "-")</td>
                     <td>
-                        <span class="badge @(st == ProductStatus.Active ? "badge-success" : st == ProductStatus.Draft ? "badge-warning" : "badge-secondary")">
-                            @st.ToVietnamese()
-                        </span>
+                        <form asp-controller="AdminProducts" asp-action="ChangeStatus" method="post" style="display:flex; gap:6px; align-items:center;">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="productId" value="@p.Id" />
+                            <select name="status" class="form-control" style="width:130px; padding:4px 8px; font-size:0.84rem;" onchange="this.form.submit()">
+                                <option value="0" selected="@(st == ProductStatus.Draft)">Nháp</option>
+                                <option value="1" selected="@(st == ProductStatus.Active)">Đang bán</option>
+                                <option value="2" selected="@(st == ProductStatus.Discontinued)">Ngừng bán</option>
+                            </select>
+                        </form>
                     </td>
                     <td>
                         @foreach (var v in p.ProductVariants)
@@ -57,7 +69,7 @@
                     </td>
                     <td><strong>@avail</strong></td>
                     <td>
-                        <a class="btn btn-outline btn-sm" asp-controller="AdminProducts" asp-action="Edit" asp-route-id="@p.Id">Sửa / Giá / Biến thể</a>
+                        <a class="btn btn-outline btn-sm" asp-controller="AdminProducts" asp-action="Edit" asp-route-id="@p.Id">Sửa / Ảnh / Giá</a>
                     </td>
                 </tr>
             }

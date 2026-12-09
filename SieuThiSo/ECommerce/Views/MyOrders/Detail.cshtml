@@ -10,12 +10,17 @@
         <h1 style="margin:0;">Đơn hàng #@o.OrderCode</h1>
         <span class="text-muted">Đặt lúc @o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
     </div>
-    <div style="display:flex; gap:8px; align-items:center;">
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
         <span class="badge @status.ToBadgeClass()" style="font-size:0.92rem; padding:6px 14px;">@status.ToVietnamese()</span>
         @if (status == OrderStatus.PendingPayment)
         {
             <a class="btn btn-primary" asp-controller="Payment" asp-action="Gateway" asp-route-orderCode="@o.OrderCode">💳 Thanh toán ngay</a>
         }
+        <form asp-controller="MyOrders" asp-action="Reorder" method="post" style="display:inline;">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="orderCode" value="@o.OrderCode" />
+            <button type="submit" class="btn btn-outline">🔁 Mua lại đơn này</button>
+        </form>
     </div>
 </div>
 

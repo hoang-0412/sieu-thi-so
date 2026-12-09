@@ -1,31 +1,35 @@
+using ECommerce.Configuration;
 using ECommerce.Models;
 using ECommerce.Models.Enums;
 using ECommerce.ViewModels;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace ECommerce.Services;
 
 public class OrderService
 {
-    private const decimal CodCallConfirmThreshold = 5_000_000m;
     private readonly EcommerceDbContext _db;
     private readonly ShippingCalculator _shippingCalculator;
     private readonly VoucherService _voucherService;
     private readonly CatalogService _catalogService;
     private readonly AuditService _auditService;
+    private readonly StoreSettings _settings;
 
     public OrderService(
         EcommerceDbContext db,
         ShippingCalculator shippingCalculator,
         VoucherService voucherService,
         CatalogService catalogService,
-        AuditService auditService)
+        AuditService auditService,
+        IOptions<StoreSettings> settings)
     {
         _db = db;
         _shippingCalculator = shippingCalculator;
         _voucherService = voucherService;
         _catalogService = catalogService;
         _auditService = auditService;
+        _settings = settings.Value;
     }
 
     public async Task<CheckoutQuoteResult> CalculateQuoteAsync(
@@ -106,7 +110,7 @@ public class OrderService
             ShippingFee = shippingFee,
             DiscountAmount = discount,
             TotalAmount = total,
-            RequiresCallConfirm = paymentMethod == PaymentMethodType.COD && total > CodCallConfirmThreshold,
+            RequiresCallConfirm = paymentMethod == PaymentMethodType.COD && total > _settings.CodCallConfirmThreshold,
             VoucherId = voucherId
         };
     }
@@ -183,7 +187,7 @@ public class OrderService
                 requestedLines.Add((ci.Variant, ci.Quantity));
         }
 
-        // Validate BR-09 & BR-01
+        // Validate product availability and stock
         foreach (var (variant, qty) in requestedLines)
         {
             if (!variant.IsActive || variant.Product.Status != (byte)ProductStatus.Active)
@@ -215,7 +219,7 @@ public class OrderService
         var totalAmount = Math.Max(0m, subTotal + shippingFee - discount);
         var isOnlinePayment = model.PaymentMethod is PaymentMethodType.VNPay or PaymentMethodType.MoMo or PaymentMethodType.BankTransfer;
         var initialStatus = isOnlinePayment ? OrderStatus.PendingPayment : OrderStatus.PendingConfirmation;
-        var requiresCallConfirm = model.PaymentMethod == PaymentMethodType.COD && totalAmount > CodCallConfirmThreshold;
+        var requiresCallConfirm = model.PaymentMethod == PaymentMethodType.COD && totalAmount > _settings.CodCallConfirmThreshold;
 
         var now = DateTime.UtcNow;
         var orderId = Guid.NewGuid();
@@ -243,8 +247,8 @@ public class OrderService
 
         _db.Orders.Add(order);
 
-        // BR-03: Price snapshot; BR-02: Reserve stock with 30-min expiration for online payment
-        var reserveExpire = isOnlinePayment ? now.AddMinutes(30) : now.AddDays(7);
+        // Price snapshot and stock reservation with configurable expiration for online payment
+        var reserveExpire = isOnlinePayment ? now.AddMinutes(_settings.PaymentReservationMinutes) : now.AddDays(_settings.ReturnWindowDays);
         foreach (var (variant, qty) in requestedLines)
         {
             var info = string.Join(" / ", new[] { variant.Size, variant.Color }.Where(s => !string.IsNullOrWhiteSpace(s)));
@@ -276,7 +280,7 @@ public class OrderService
             });
         }
 
-        // BR-04: Record voucher usage
+        // Record voucher usage
         if (appliedVoucher is not null)
         {
             appliedVoucher.CurrentUses += 1;
@@ -313,7 +317,7 @@ public class OrderService
             Status = (byte)ShipmentStatus.Pending
         });
 
-        // BR-10: Status history
+        // Record initial status history
         _db.OrderStatusHistories.Add(new OrderStatusHistory
         {
             OrderId = orderId,
@@ -339,18 +343,77 @@ public class OrderService
         return ServiceResult<Order>.Ok(order, $"Đặt hàng thành công! Mã đơn: {order.OrderCode}");
     }
 
-    public async Task<List<OrderSummaryViewModel>> GetUserOrdersAsync(Guid userId)
+    public async Task<List<OrderSummaryViewModel>> GetUserOrdersAsync(Guid userId, byte? statusFilter = null, string? q = null)
     {
-        var orders = await _db.Orders
+        var query = _db.Orders
             .AsNoTracking()
             .Include(o => o.OrderItems)
             .Include(o => o.OrderStatusHistories)
             .Include(o => o.Payments)
             .Where(o => o.UserId == userId)
-            .OrderByDescending(o => o.CreatedAt)
-            .ToListAsync();
+            .AsQueryable();
 
+        if (statusFilter.HasValue)
+            query = query.Where(o => o.Status == statusFilter.Value);
+
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var term = q.Trim();
+            query = query.Where(o => o.OrderCode.Contains(term) || o.OrderItems.Any(i => i.ProductName.Contains(term)));
+        }
+
+        var orders = await query.OrderByDescending(o => o.CreatedAt).ToListAsync();
         return orders.Select(MapSummary).ToList();
+    }
+
+    public async Task<ServiceResult<int>> ReorderAsync(Guid userId, string orderCode, CartService cartService)
+    {
+        var order = await _db.Orders
+            .AsNoTracking()
+            .Include(o => o.OrderItems)
+            .FirstOrDefaultAsync(o => o.OrderCode == orderCode && o.UserId == userId);
+
+        if (order is null) return ServiceResult<int>.Fail("Không tìm thấy đơn hàng.");
+
+        int addedCount = 0;
+        foreach (var item in order.OrderItems)
+        {
+            var res = await cartService.AddToCartAsync(userId, item.VariantId, item.Quantity);
+            if (res.Success) addedCount++;
+        }
+
+        if (addedCount == 0)
+            return ServiceResult<int>.Fail("Các sản phẩm trong đơn này hiện đã hết hàng hoặc ngừng kinh doanh.");
+
+        return ServiceResult<int>.Ok(addedCount, $"Đã thêm {addedCount} sản phẩm từ đơn #{orderCode} vào giỏ hàng.");
+    }
+
+    public async Task<ServiceResult> UpdateShipmentTrackingAsync(Guid actorUserId, string orderCode, string carrierName, string trackingNumber)
+    {
+        var order = await LoadOrderForTransitionAsync(orderCode);
+        if (order is null) return ServiceResult.Fail("Không tìm thấy đơn hàng.");
+
+        if (order.Status != (byte)OrderStatus.Shipping)
+            return ServiceResult.Fail("Chỉ cập nhật mã vận đơn khi đơn đang giao hàng.");
+
+        var shipment = order.Shipments.FirstOrDefault();
+        if (shipment is null) return ServiceResult.Fail("Không tìm thấy thông tin vận chuyển.");
+
+        shipment.CarrierName = string.IsNullOrWhiteSpace(carrierName) ? shipment.CarrierName : carrierName.Trim();
+        shipment.TrackingNumber = string.IsNullOrWhiteSpace(trackingNumber) ? shipment.TrackingNumber : trackingNumber.Trim();
+
+        _db.OrderStatusHistories.Add(new OrderStatusHistory
+        {
+            OrderId = order.Id,
+            FromStatus = order.Status,
+            ToStatus = order.Status,
+            ChangedByUserId = actorUserId,
+            Reason = $"Cập nhật vận chuyển: {shipment.CarrierName} (Mã vận đơn: {shipment.TrackingNumber})",
+            ChangedAt = DateTime.UtcNow
+        });
+
+        await _db.SaveChangesAsync();
+        return ServiceResult.Ok("Đã cập nhật thông tin vận chuyển.");
     }
 
     public async Task<List<OrderSummaryViewModel>> GetAllOrdersForStaffAsync(byte? statusFilter = null, string? q = null)
@@ -396,13 +459,13 @@ public class OrderService
         var hasPendingReturn = HasPendingReturnRequest(order.OrderStatusHistories);
         var withinReturnWindow = status == OrderStatus.Delivered
             && order.DeliveredAt.HasValue
-            && DateTime.UtcNow <= order.DeliveredAt.Value.AddDays(7);
+            && DateTime.UtcNow <= order.DeliveredAt.Value.AddDays(_settings.ReturnWindowDays);
 
         return new OrderDetailViewModel
         {
             Order = order,
-            CanCustomerCancel = status is OrderStatus.PendingConfirmation or OrderStatus.Confirmed, // BR-06
-            CanCustomerRequestReturn = withinReturnWindow && !hasPendingReturn,                   // BR-07
+            CanCustomerCancel = status is OrderStatus.PendingConfirmation or OrderStatus.Confirmed,
+            CanCustomerRequestReturn = withinReturnWindow && !hasPendingReturn,
             HasPendingReturnRequest = hasPendingReturn,
             PaymentExpiresAt = order.StockReservations
                 .Where(r => r.Status == (byte)ReservationStatus.Active)
@@ -419,7 +482,6 @@ public class OrderService
         if (order.Status != (byte)OrderStatus.PendingConfirmation)
             return ServiceResult.Fail("Chỉ xác nhận được đơn đang ở trạng thái Chờ xác nhận.");
 
-        // BR-05
         if (order.RequiresCallConfirm && !callConfirmed)
             return ServiceResult.Fail("Đơn COD trên 5.000.000₫ bắt buộc nhân viên xác nhận đã gọi khách.");
 
@@ -633,7 +695,6 @@ public class OrderService
         var currentStatus = (OrderStatus)order.Status;
         if (!isStaff)
         {
-            // BR-06
             if (currentStatus is not (OrderStatus.PendingConfirmation or OrderStatus.Confirmed))
                 return ServiceResult.Fail("Khách hàng chỉ được hủy đơn khi trạng thái là Chờ xác nhận hoặc Đã xác nhận.");
         }
@@ -648,7 +709,6 @@ public class OrderService
         order.Status = (byte)OrderStatus.Cancelled;
         order.UpdatedAt = now;
 
-        // BR-08: Restore inventory & refund paid payments
         await RestoreOrderInventoryAsync(order, actorUserId, $"Hoàn kho do hủy đơn {order.OrderCode}");
         RefundPaidPayments(order);
 
@@ -685,12 +745,11 @@ public class OrderService
         if (order is null || order.UserId != userId)
             return ServiceResult.Fail("Không tìm thấy đơn hàng.");
 
-        // BR-07
         if (order.Status != (byte)OrderStatus.Delivered || !order.DeliveredAt.HasValue)
             return ServiceResult.Fail("Chỉ được yêu cầu đổi trả với đơn đã giao thành công.");
 
-        if (DateTime.UtcNow > order.DeliveredAt.Value.AddDays(7))
-            return ServiceResult.Fail("Đã quá thời hạn 7 ngày kể từ ngày giao thành công.");
+        if (DateTime.UtcNow > order.DeliveredAt.Value.AddDays(_settings.ReturnWindowDays))
+            return ServiceResult.Fail($"Đã quá thời hạn {_settings.ReturnWindowDays} ngày kể từ ngày giao thành công.");
 
         if (!isIntact)
             return ServiceResult.Fail("Sản phẩm đổi trả phải còn nguyên tình trạng, tem mác và phụ kiện.");
@@ -724,8 +783,8 @@ public class OrderService
         if (order.Status != (byte)OrderStatus.Delivered)
             return ServiceResult.Fail("Chỉ xử lý đổi trả cho đơn đang ở trạng thái Giao thành công.");
 
-        if (!order.DeliveredAt.HasValue || DateTime.UtcNow > order.DeliveredAt.Value.AddDays(7))
-            return ServiceResult.Fail("Đơn đã quá hạn đổi trả 7 ngày.");
+        if (!order.DeliveredAt.HasValue || DateTime.UtcNow > order.DeliveredAt.Value.AddDays(_settings.ReturnWindowDays))
+            return ServiceResult.Fail($"Đơn đã quá hạn đổi trả {_settings.ReturnWindowDays} ngày.");
 
         var now = DateTime.UtcNow;
         if (!approve)
@@ -745,7 +804,6 @@ public class OrderService
             return ServiceResult.Ok($"Đã từ chối yêu cầu đổi trả cho đơn {order.OrderCode}.");
         }
 
-        // BR-08: Return must restore inventory and refund paid amounts
         var oldStatus = order.Status;
         order.Status = (byte)OrderStatus.Returned;
         order.UpdatedAt = now;
@@ -775,7 +833,7 @@ public class OrderService
     }
 
     /// <summary>
-    /// BR-02: Auto-cancel unpaid online payment orders after 30 minutes and release stock reservations.
+    /// Auto-cancel unpaid online payment orders after expiration and release stock reservations.
     /// </summary>
     public async Task<int> CancelExpiredOnlineOrdersAsync(CancellationToken ct = default)
     {

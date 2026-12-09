@@ -120,6 +120,36 @@ public class ProfileViewModel
     public bool IsEmailConfirmed { get; set; }
     public List<string> Roles { get; set; } = [];
     public List<ECommerce.Models.Address> Addresses { get; set; } = [];
-    public AddressFormViewModel NewAddress { get; set; } = new();
-    public ChangePasswordViewModel ChangePassword { get; set; } = new();
+}
+
+public class UpdateProfileViewModel
+{
+    [Required(ErrorMessage = "Vui lòng nhập họ tên")]
+    [StringLength(150)]
+    public string FullName { get; set; } = string.Empty;
+
+    [Phone(ErrorMessage = "Số điện thoại không hợp lệ")]
+    [StringLength(20)]
+    public string? PhoneNumber { get; set; }
+}
+
+public class AdminCreateUserViewModel
+{
+    [Required(ErrorMessage = "Vui lòng nhập họ tên")]
+    [StringLength(150)]
+    public string FullName { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Vui lòng nhập email")]
+    [EmailAddress(ErrorMessage = "Email không hợp lệ")]
+    public string Email { get; set; } = string.Empty;
+
+    [StringLength(20)]
+    public string? PhoneNumber { get; set; }
+
+    [Required(ErrorMessage = "Vui lòng nhập mật khẩu")]
+    [MinLength(6, ErrorMessage = "Mật khẩu tối thiểu 6 ký tự")]
+    public string Password { get; set; } = string.Empty;
+
+    [Required]
+    public string RoleName { get; set; } = ECommerce.Models.Enums.RoleNames.Customer;
 }

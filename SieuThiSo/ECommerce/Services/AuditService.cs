@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ECommerce.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace ECommerce.Services;
 
@@ -35,4 +36,20 @@ public class AuditService
         AddLog(userId, action, entityName, entityId, oldValues, newValues);
         await _db.SaveChangesAsync();
     }
+
+    public async Task<List<AuditLog>> GetRecentLogsAsync(string? actionFilter = null, int take = 100)
+    {
+        var query = _db.AuditLogs
+            .AsNoTracking()
+            .Include(a => a.User)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(actionFilter))
+            query = query.Where(a => a.Action == actionFilter);
+
+        return await query.OrderByDescending(a => a.CreatedAt).Take(take).ToListAsync();
+    }
+
+    public async Task<List<string>> GetDistinctActionsAsync() =>
+        await _db.AuditLogs.AsNoTracking().Select(a => a.Action).Distinct().OrderBy(a => a).ToListAsync();
 }

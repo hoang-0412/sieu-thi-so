@@ -61,6 +61,20 @@
             <p><strong>Người nhận:</strong> @o.ShippingRecipientName - @o.ShippingPhone</p>
             <p><strong>Địa chỉ:</strong> @o.ShippingFullAddress</p>
 
+            @if (status == OrderStatus.PendingPayment)
+            {
+                <form asp-controller="AdminOrders" asp-action="ConfirmPayment" method="post" style="margin-bottom:12px;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                    <input type="hidden" name="paymentMethod" value="@o.PaymentMethod" />
+                    <div class="form-group">
+                        <label>Xác nhận đã nhận thanh toán (@(((PaymentMethodType)o.PaymentMethod).ToVietnamese()))</label>
+                        <input name="transactionCode" class="form-control" placeholder="Mã giao dịch ngân hàng / ví (tùy chọn)" />
+                    </div>
+                    <button type="submit" class="btn btn-success" style="width:100%;">💳 Xác nhận đã thanh toán</button>
+                </form>
+            }
+
             @if (status == OrderStatus.PendingConfirmation)
             {
                 <form asp-controller="AdminOrders" asp-action="Confirm" method="post" style="margin-bottom:12px;">
@@ -108,6 +122,15 @@
 
             @if (status == OrderStatus.Shipping)
             {
+                <form asp-controller="AdminOrders" asp-action="UpdateTracking" method="post" style="margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                    <div class="grid-2">
+                        <input name="carrierName" class="form-control" value="@(o.Shipments.FirstOrDefault()?.CarrierName ?? "Giao Hàng Nhanh")" placeholder="Đơn vị vận chuyển" />
+                        <input name="trackingNumber" class="form-control" value="@(o.Shipments.FirstOrDefault()?.TrackingNumber ?? "")" placeholder="Mã vận đơn" />
+                    </div>
+                    <button type="submit" class="btn btn-outline btn-sm" style="margin-top:8px; width:100%;">Cập nhật mã vận đơn</button>
+                </form>
                 <form asp-controller="AdminOrders" asp-action="MarkDelivered" method="post" style="margin-bottom:10px;">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="orderCode" value="@o.OrderCode" />

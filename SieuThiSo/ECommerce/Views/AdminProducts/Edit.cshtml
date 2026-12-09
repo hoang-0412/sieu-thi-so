@@ -12,7 +12,7 @@
 <div class="checkout-grid">
     <div class="card">
         <h2 style="margin-top:0;">@ViewData["Title"]</h2>
-        <form asp-controller="AdminProducts" asp-action="Edit" method="post">
+        <form asp-controller="AdminProducts" asp-action="Edit" method="post" enctype="multipart/form-data">
             @Html.AntiForgeryToken()
             <input type="hidden" asp-for="Id" />
             <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
@@ -25,7 +25,7 @@
 
             <div class="grid-2">
                 <div class="form-group">
-                    <label asp-for="Slug">Slug (để trống tự tạo)</label>
+                    <label asp-for="Slug">Đường dẫn (tự tạo nếu trống)</label>
                     <input asp-for="Slug" class="form-control" />
                 </div>
                 <div class="form-group">
@@ -50,7 +50,7 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label asp-for="ImageUrl">Hình ảnh minh họa</label>
+                    <label asp-for="ImageUrl">Hình ảnh mặc định</label>
                     <select asp-for="ImageUrl" class="form-control">
                         <option value="/images/products/phone.svg">Điện thoại</option>
                         <option value="/images/products/laptop.svg">Laptop</option>
@@ -61,6 +61,11 @@
                         <option value="/images/products/smart.svg">Thiết bị thông minh</option>
                     </select>
                 </div>
+            </div>
+
+            <div class="form-group">
+                <label>Hoặc tải lên ảnh đại diện mới (.jpg, .png, .webp)</label>
+                <input type="file" name="imageFile" class="form-control" accept=".jpg,.jpeg,.png,.webp,.gif,.svg" />
             </div>
 
             <div class="form-group">
@@ -84,10 +89,10 @@
             @if (!isEdit)
             {
                 <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
-                <h4>Biến thể khởi tạo</h4>
+                <h4>Phiên bản khởi tạo</h4>
                 <div class="grid-3">
-                    <div class="form-group"><label>SKU</label><input asp-for="InitialSku" class="form-control" placeholder="VD: IP16-128" /></div>
-                    <div class="form-group"><label>Size / Dung lượng</label><input asp-for="InitialSize" class="form-control" /></div>
+                    <div class="form-group"><label>Mã SKU</label><input asp-for="InitialSku" class="form-control" placeholder="VD: IP16-128" /></div>
+                    <div class="form-group"><label>Kích thước / Dung lượng</label><input asp-for="InitialSize" class="form-control" /></div>
                     <div class="form-group"><label>Màu sắc</label><input asp-for="InitialColor" class="form-control" /></div>
                 </div>
                 <div class="grid-3">
@@ -104,45 +109,117 @@
 
     @if (existing is not null)
     {
-        <div class="card">
-            <h3 style="margin-top:0;">Phiên bản &amp; Giá bán</h3>
-            @foreach (var v in existing.ProductVariants)
-            {
-                <form asp-controller="AdminProducts" asp-action="UpdateVariantPrice" method="post" style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
+        <div style="display:flex; flex-direction:column; gap:18px;">
+            <div class="card">
+                <h3 style="margin-top:0;">🖼 Thư viện ảnh sản phẩm</h3>
+                <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; margin-bottom:14px;">
+                    @foreach (var img in existing.ProductImages.OrderByDescending(i => i.IsPrimary).ThenBy(i => i.DisplayOrder))
+                    {
+                        <div style="border:1px solid var(--border); border-radius:10px; padding:8px; text-align:center; background:#fff;">
+                            <img src="@img.ImageUrl" alt="@existing.Name" style="width:100%; height:90px; object-fit:contain;" />
+                            <div style="margin:6px 0; font-size:0.75rem;">
+                                @if (img.IsPrimary)
+                                {
+                                    <span class="badge badge-success">Ảnh chính</span>
+                                }
+                                else
+                                {
+                                    <form asp-controller="AdminProducts" asp-action="SetPrimaryImage" method="post" style="display:inline;">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="productId" value="@existing.Id" />
+                                        <input type="hidden" name="imageId" value="@img.Id" />
+                                        <button type="submit" class="btn btn-outline btn-sm">Đặt chính</button>
+                                    </form>
+                                }
+                                <form asp-controller="AdminProducts" asp-action="DeleteImage" method="post" style="display:inline;">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="productId" value="@existing.Id" />
+                                    <input type="hidden" name="imageId" value="@img.Id" />
+                                    <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+                                </form>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <form asp-controller="AdminProducts" asp-action="UploadImages" method="post" enctype="multipart/form-data">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="productId" value="@existing.Id" />
-                    <input type="hidden" name="variantId" value="@v.Id" />
-                    <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-                        <strong><code>@v.Sku</code> • @v.Size / @v.Color</strong>
-                        <span class="text-muted">Tồn: @(v.InventoryItem?.QuantityOnHand ?? 0)</span>
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label>Tải nhiều ảnh từ máy</label>
+                            <input type="file" name="files" multiple class="form-control" accept=".jpg,.jpeg,.png,.webp,.gif,.svg" />
+                        </div>
+                        <div class="form-group">
+                            <label>Hoặc nhập URL ảnh</label>
+                            <input type="text" name="imageUrl" class="form-control" placeholder="https://..." />
+                        </div>
                     </div>
-                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                        <input type="number" name="price" value="@v.Price" class="form-control" style="width:140px;" />
-                        <label style="display:flex; gap:4px; align-items:center; margin:0;">
-                            <input type="checkbox" name="isActive" value="true" checked="@v.IsActive" /> Đang bán
-                        </label>
-                        <button type="submit" class="btn btn-primary btn-sm">Cập nhật giá</button>
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label>Gắn với phiên bản (tùy chọn)</label>
+                            <select name="variantId" class="form-control">
+                                <option value="">-- Ảnh chung sản phẩm --</option>
+                                @foreach (var v in existing.ProductVariants)
+                                {
+                                    <option value="@v.Id">@v.Sku (@v.Size / @v.Color)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-group" style="display:flex; align-items:flex-end;">
+                            <label><input type="checkbox" name="isPrimary" value="true" /> Đặt làm ảnh đại diện</label>
+                        </div>
                     </div>
+                    <button type="submit" class="btn btn-outline">+ Thêm vào thư viện ảnh</button>
                 </form>
-            }
+            </div>
 
-            <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
-            <h4>Thêm biến thể mới</h4>
-            <form asp-controller="AdminProducts" asp-action="AddVariant" method="post">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="ProductId" value="@existing.Id" />
-                <div class="grid-3">
-                    <div class="form-group"><label>SKU</label><input name="Sku" class="form-control" required /></div>
-                    <div class="form-group"><label>Size</label><input name="Size" class="form-control" /></div>
-                    <div class="form-group"><label>Màu</label><input name="Color" class="form-control" /></div>
-                </div>
-                <div class="grid-3">
-                    <div class="form-group"><label>Giá bán</label><input name="Price" type="number" class="form-control" required /></div>
-                    <div class="form-group"><label>Khối lượng (g)</label><input name="WeightGram" type="number" value="300" class="form-control" /></div>
-                    <div class="form-group"><label>Tồn đầu</label><input name="InitialStock" type="number" value="10" class="form-control" /></div>
-                </div>
-                <button type="submit" class="btn btn-outline">+ Thêm biến thể</button>
-            </form>
+            <div class="card">
+                <h3 style="margin-top:0;">Phiên bản &amp; Giá bán</h3>
+                @foreach (var v in existing.ProductVariants)
+                {
+                    <form asp-controller="AdminProducts" asp-action="UpdateVariant" method="post" style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="ProductId" value="@existing.Id" />
+                        <input type="hidden" name="VariantId" value="@v.Id" />
+                        <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                            <strong>@v.Sku</strong>
+                            <span class="text-muted">Tồn kho: @(v.InventoryItem?.QuantityOnHand ?? 0)</span>
+                        </div>
+                        <div class="grid-3">
+                            <div class="form-group"><label>SKU</label><input name="Sku" value="@v.Sku" class="form-control" required /></div>
+                            <div class="form-group"><label>Size</label><input name="Size" value="@v.Size" class="form-control" /></div>
+                            <div class="form-group"><label>Màu</label><input name="Color" value="@v.Color" class="form-control" /></div>
+                        </div>
+                        <div class="grid-3" style="align-items:end;">
+                            <div class="form-group"><label>Giá bán (₫)</label><input type="number" name="Price" value="@v.Price" class="form-control" required /></div>
+                            <div class="form-group"><label>Khối lượng (g)</label><input type="number" name="WeightGram" value="@v.WeightGram" class="form-control" /></div>
+                            <div class="form-group">
+                                <label style="display:flex; gap:5px; align-items:center;"><input type="checkbox" name="IsActive" value="true" checked="@v.IsActive" /> Đang bán</label>
+                                <button type="submit" class="btn btn-primary btn-sm" style="margin-top:6px;">Lưu phiên bản</button>
+                            </div>
+                        </div>
+                    </form>
+                }
+
+                <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
+                <h4>Thêm phiên bản mới</h4>
+                <form asp-controller="AdminProducts" asp-action="AddVariant" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="ProductId" value="@existing.Id" />
+                    <div class="grid-3">
+                        <div class="form-group"><label>Mã SKU</label><input name="Sku" class="form-control" required /></div>
+                        <div class="form-group"><label>Size</label><input name="Size" class="form-control" /></div>
+                        <div class="form-group"><label>Màu</label><input name="Color" class="form-control" /></div>
+                    </div>
+                    <div class="grid-3">
+                        <div class="form-group"><label>Giá bán</label><input name="Price" type="number" class="form-control" required /></div>
+                        <div class="form-group"><label>Khối lượng (g)</label><input name="WeightGram" type="number" value="300" class="form-control" /></div>
+                        <div class="form-group"><label>Tồn đầu</label><input name="InitialStock" type="number" value="10" class="form-control" /></div>
+                    </div>
+                    <button type="submit" class="btn btn-outline">+ Thêm phiên bản</button>
+                </form>
+            </div>
         </div>
     }
 </div>

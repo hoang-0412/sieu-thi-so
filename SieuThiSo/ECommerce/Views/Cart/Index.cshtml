@@ -3,7 +3,16 @@
     ViewData["Title"] = "Giỏ hàng";
 }
 
-<h1 style="margin-top:0;">🛒 Giỏ hàng của bạn</h1>
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+    <h1 style="margin:0;">🛒 Giỏ hàng của bạn</h1>
+    @if (Model.Items.Count > 0)
+    {
+        <form asp-controller="Cart" asp-action="Clear" method="post">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-outline btn-sm">🗑 Xóa toàn bộ giỏ hàng</button>
+        </form>
+    }
+</div>
 
 @if (Model.Items.Count == 0)
 {
@@ -35,8 +44,8 @@ else
                                     <img src="@item.ImageUrl" alt="@item.ProductName" style="width:58px; height:58px; object-fit:contain; background:#f8fafc; border-radius:8px; padding:4px;" />
                                     <div>
                                         <a asp-controller="Catalog" asp-action="Detail" asp-route-slug="@item.ProductSlug"><strong>@item.ProductName</strong></a>
-                                        <div class="text-muted" style="font-size:0.82rem;">@item.VariantInfo • SKU: @item.Sku</div>
-                                        <div class="text-muted" style="font-size:0.8rem;">Khả dụng: @item.AvailableStock</div>
+                                        <div class="text-muted" style="font-size:0.82rem;">@item.VariantInfo</div>
+                                        <div class="text-muted" style="font-size:0.8rem;">Còn @item.AvailableStock sản phẩm</div>
                                         @if (!string.IsNullOrWhiteSpace(item.WarningMessage))
                                         {
                                             <div class="text-danger" style="font-weight:600;">⚠ @item.WarningMessage</div>

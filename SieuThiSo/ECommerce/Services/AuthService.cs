@@ -308,4 +308,126 @@ public class AuthService
         await _db.SaveChangesAsync();
         return ServiceResult.Ok("Đã cập nhật phân quyền người dùng.");
     }
+
+    public async Task<ServiceResult> UpdateProfileAsync(Guid userId, UpdateProfileViewModel model)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user is null) return ServiceResult.Fail("Không tìm thấy người dùng.");
+
+        var phone = string.IsNullOrWhiteSpace(model.PhoneNumber) ? null : model.PhoneNumber.Trim();
+        if (phone is not null && await _db.Users.AnyAsync(u => u.PhoneNumber == phone && u.Id != userId))
+        {
+            return ServiceResult.Fail("Số điện thoại đã được sử dụng bởi tài khoản khác.");
+        }
+
+        user.FullName = model.FullName.Trim();
+        user.PhoneNumber = phone;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return ServiceResult.Ok("Đã cập nhật thông tin cá nhân.");
+    }
+
+    public async Task<ServiceResult<string>> CreateEmailConfirmationTokenForUserAsync(Guid userId)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user is null) return ServiceResult<string>.Fail("Không tìm thấy người dùng.");
+        if (user.IsEmailConfirmed) return ServiceResult<string>.Fail("Email đã được xác thực.");
+
+        var token = _tokenService.CreateEmailConfirmationToken(user.Id, user.Email);
+        return ServiceResult<string>.Ok(token, "Đã tạo liên kết xác thực email.");
+    }
+
+    public async Task<ServiceResult<User>> CreateUserByAdminAsync(Guid actorUserId, AdminCreateUserViewModel model)
+    {
+        var normalizedEmail = model.Email.Trim().ToLowerInvariant();
+        if (await _db.Users.AnyAsync(u => u.Email.ToLower() == normalizedEmail))
+            return ServiceResult<User>.Fail("Email đã tồn tại.");
+
+        var phone = string.IsNullOrWhiteSpace(model.PhoneNumber) ? null : model.PhoneNumber.Trim();
+        if (phone is not null && await _db.Users.AnyAsync(u => u.PhoneNumber == phone))
+            return ServiceResult<User>.Fail("Số điện thoại đã tồn tại.");
+
+        var role = await _db.Roles.FirstOrDefaultAsync(r => r.Name == model.RoleName);
+        if (role is null) return ServiceResult<User>.Fail("Vai trò không hợp lệ.");
+
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = normalizedEmail,
+            PhoneNumber = phone,
+            FullName = model.FullName.Trim(),
+            IsEmailConfirmed = true,
+            AccessFailedCount = 0,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+        user.PasswordHash = _passwordHasher.HashPassword(user, model.Password);
+        user.Roles.Add(role);
+
+        _db.Users.Add(user);
+        _auditService.AddLog(actorUserId, "CreateUser", "User", user.Id.ToString(),
+            null, new { user.Email, user.FullName, Role = role.Name });
+        await _db.SaveChangesAsync();
+
+        return ServiceResult<User>.Ok(user, $"Đã tạo tài khoản {user.Email}.");
+    }
+
+    public async Task<ServiceResult> SetUserActiveAndUnlockAsync(Guid actorUserId, Guid targetUserId, bool isActive, bool unlockLockout)
+    {
+        if (actorUserId == targetUserId && !isActive)
+            return ServiceResult.Fail("Không thể tự khóa tài khoản đang đăng nhập.");
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == targetUserId);
+        if (user is null) return ServiceResult.Fail("Không tìm thấy người dùng.");
+
+        var oldState = new { user.IsActive, user.LockoutEnd, user.AccessFailedCount };
+        user.IsActive = isActive;
+        if (unlockLockout)
+        {
+            user.LockoutEnd = null;
+            user.AccessFailedCount = 0;
+        }
+        user.UpdatedAt = DateTime.UtcNow;
+
+        _auditService.AddLog(actorUserId, isActive ? "UnlockUser" : "LockUser", "User", user.Id.ToString(),
+            oldState, new { user.IsActive, user.LockoutEnd, user.AccessFailedCount });
+        await _db.SaveChangesAsync();
+
+        return ServiceResult.Ok(isActive ? $"Đã mở khóa tài khoản {user.Email}." : $"Đã tạm khóa tài khoản {user.Email}.");
+    }
+
+    public async Task<List<Address>> GetAddressesAsync(Guid userId) =>
+        await _db.Addresses
+            .AsNoTracking()
+            .Where(a => a.UserId == userId)
+            .OrderByDescending(a => a.IsDefault)
+            .ThenByDescending(a => a.CreatedAt)
+            .ToListAsync();
+
+    public async Task<List<User>> SearchUsersAsync(string? q = null, string? role = null)
+    {
+        var query = _db.Users
+            .AsNoTracking()
+            .Include(u => u.Roles)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var term = q.Trim();
+            query = query.Where(u =>
+                u.FullName.Contains(term) ||
+                u.Email.Contains(term) ||
+                (u.PhoneNumber != null && u.PhoneNumber.Contains(term)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            query = query.Where(u => u.Roles.Any(r => r.Name == role));
+        }
+
+        return await query.OrderByDescending(u => u.CreatedAt).ToListAsync();
+    }
+
+    public async Task<List<Role>> GetAllRolesAsync() =>
+        await _db.Roles.AsNoTracking().OrderBy(r => r.Id).ToListAsync();
 }

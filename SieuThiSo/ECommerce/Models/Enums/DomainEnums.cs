@@ -8,13 +8,22 @@ public static class RoleNames
     public const string Admin = "Admin";
 
     public static readonly string[] All = [Customer, Sales, Warehouse, Admin];
+
+    public static string ToVietnamese(string roleName) => roleName switch
+    {
+        Customer => "Khách hàng",
+        Sales => "Bán hàng",
+        Warehouse => "Kho vận",
+        Admin => "Quản trị viên",
+        _ => roleName
+    };
 }
 
 public enum ProductStatus : byte
 {
     Draft = 0,        // Nháp
     Active = 1,       // Đang bán
-    Discontinued = 2  // Ngừng bán (BR-09)
+    Discontinued = 2  // Ngừng bán
 }
 
 public enum OrderStatus : byte
@@ -157,5 +166,35 @@ public static class DomainDisplayExtensions
         StockMovementType.Adjustment => "Kiểm kê / điều chỉnh",
         StockMovementType.ReturnIn => "Hoàn nhập kho",
         _ => "Khác"
+    };
+
+    public static string FormatAuditAction(string action) => action switch
+    {
+        "UpdatePrice" => "Cập nhật giá",
+        "CancelOrder" => "Hủy đơn hàng",
+        "ProcessReturn" => "Duyệt đổi trả",
+        "RejectReturn" => "Từ chối đổi trả",
+        "RequestReturn" => "Yêu cầu đổi trả",
+        "DeliveryFailed" => "Giao thất bại",
+        "CreateStockReceipt" => "Nhập kho",
+        "AdjustStock" => "Kiểm kê kho",
+        "AssignRole" => "Phân quyền",
+        "CreateUser" => "Tạo tài khoản",
+        "LockUser" => "Khóa tài khoản",
+        "UnlockUser" => "Mở khóa tài khoản",
+        "PaymentCallback" => "Thanh toán",
+        "CreateProduct" => "Tạo sản phẩm",
+        "ChangeProductStatus" => "Đổi trạng thái SP",
+        "CreateCategory" => "Tạo danh mục",
+        "UpdateCategory" => "Sửa danh mục",
+        "DeleteCategory" => "Xóa danh mục",
+        "CreateBrand" => "Tạo thương hiệu",
+        "UpdateBrand" => "Sửa thương hiệu",
+        "DeleteBrand" => "Xóa thương hiệu",
+        "CreateVoucher" => "Tạo mã giảm giá",
+        "UpdateVoucher" => "Sửa mã giảm giá",
+        "ToggleVoucher" => "Bật/tắt mã giảm giá",
+        "AccountLockout" => "Tạm khóa đăng nhập",
+        _ => action
     };
 }

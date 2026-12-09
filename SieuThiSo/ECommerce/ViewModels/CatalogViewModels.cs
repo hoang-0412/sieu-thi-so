@@ -73,6 +73,14 @@ public class ProductVariantOptionViewModel
     public bool IsActive { get; set; }
 }
 
+public class ProductImageItemVm
+{
+    public Guid Id { get; set; }
+    public string ImageUrl { get; set; } = string.Empty;
+    public bool IsPrimary { get; set; }
+    public Guid? VariantId { get; set; }
+}
+
 public class ProductDetailViewModel
 {
     public Guid Id { get; set; }
@@ -83,6 +91,7 @@ public class ProductDetailViewModel
     public byte Status { get; set; }
     public List<string> CategoryNames { get; set; } = [];
     public List<string> Images { get; set; } = [];
+    public List<ProductImageItemVm> ImageItems { get; set; } = [];
     public List<ProductVariantOptionViewModel> Variants { get; set; } = [];
     public List<ProductCardViewModel> RelatedProducts { get; set; } = [];
 }
