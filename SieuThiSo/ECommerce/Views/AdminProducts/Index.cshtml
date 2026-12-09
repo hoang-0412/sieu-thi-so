@@ -1,0 +1,66 @@
+@model List<Product>
+@{
+    ViewData["Title"] = "Quản lý sản phẩm & giá";
+    string? q = ViewBag.Query;
+    byte? statusFilter = ViewBag.StatusFilter;
+}
+
+<partial name="_AdminNav" />
+
+<div class="card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <form method="get" style="display:flex; gap:10px; flex-wrap:wrap;">
+        <input name="q" value="@q" class="form-control" style="width:240px;" placeholder="Tên sản phẩm, SKU..." />
+        <select name="status" class="form-control" style="width:180px;">
+            <option value="">-- Tất cả trạng thái --</option>
+            <option value="0" selected="@(statusFilter == 0)">Nháp</option>
+            <option value="1" selected="@(statusFilter == 1)">Đang bán</option>
+            <option value="2" selected="@(statusFilter == 2)">Ngừng bán</option>
+        </select>
+        <button type="submit" class="btn btn-outline">Lọc</button>
+    </form>
+    <a class="btn btn-primary" asp-controller="AdminProducts" asp-action="Edit">+ Thêm sản phẩm mới</a>
+</div>
+
+<div class="card table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Sản phẩm</th>
+                <th>Thương hiệu</th>
+                <th>Trạng thái</th>
+                <th>Biến thể / Giá</th>
+                <th>Tổng khả dụng</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var p in Model)
+            {
+                var st = (ProductStatus)p.Status;
+                var avail = p.ProductVariants.Where(v => v.InventoryItem != null).Sum(v => v.InventoryItem!.QuantityOnHand - v.InventoryItem.QuantityReserved);
+                <tr>
+                    <td>
+                        <strong>@p.Name</strong>
+                        <div class="text-muted" style="font-size:0.8rem;">/@p.Slug</div>
+                    </td>
+                    <td>@(p.Brand?.Name ?? "-")</td>
+                    <td>
+                        <span class="badge @(st == ProductStatus.Active ? "badge-success" : st == ProductStatus.Draft ? "badge-warning" : "badge-secondary")">
+                            @st.ToVietnamese()
+                        </span>
+                    </td>
+                    <td>
+                        @foreach (var v in p.ProductVariants)
+                        {
+                            <div style="font-size:0.84rem;"><code>@v.Sku</code>: @v.Price.ToString("N0")₫</div>
+                        }
+                    </td>
+                    <td><strong>@avail</strong></td>
+                    <td>
+                        <a class="btn btn-outline btn-sm" asp-controller="AdminProducts" asp-action="Edit" asp-route-id="@p.Id">Sửa / Giá / Biến thể</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

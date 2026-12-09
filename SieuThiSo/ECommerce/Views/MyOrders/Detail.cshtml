@@ -1,0 +1,126 @@
+@model OrderDetailViewModel
+@{
+    var o = Model.Order;
+    var status = (OrderStatus)o.Status;
+    ViewData["Title"] = "Đơn hàng " + o.OrderCode;
+}
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+    <div>
+        <h1 style="margin:0;">Đơn hàng #@o.OrderCode</h1>
+        <span class="text-muted">Đặt lúc @o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+        <span class="badge @status.ToBadgeClass()" style="font-size:0.92rem; padding:6px 14px;">@status.ToVietnamese()</span>
+        @if (status == OrderStatus.PendingPayment)
+        {
+            <a class="btn btn-primary" asp-controller="Payment" asp-action="Gateway" asp-route-orderCode="@o.OrderCode">💳 Thanh toán ngay</a>
+        }
+    </div>
+</div>
+
+<div class="checkout-grid">
+    <div style="display:flex; flex-direction:column; gap:20px;">
+        <div class="card">
+            <h3 style="margin-top:0;">Sản phẩm đã đặt</h3>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Sản phẩm</th>
+                        <th>Đơn giá</th>
+                        <th>SL</th>
+                        <th>Thành tiền</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in o.OrderItems)
+                    {
+                        <tr>
+                            <td>
+                                <strong>@item.ProductName</strong>
+                                <div class="text-muted" style="font-size:0.82rem;">@item.VariantInfo • SKU: @item.Sku</div>
+                            </td>
+                            <td>@item.UnitPrice.ToString("N0")₫</td>
+                            <td>@item.Quantity</td>
+                            <td><strong>@((item.UnitPrice * item.Quantity).ToString("N0"))₫</strong></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h3 style="margin-top:0;">Hành trình đơn hàng</h3>
+            <ul class="timeline">
+                @foreach (var h in o.OrderStatusHistories.OrderByDescending(x => x.ChangedAt))
+                {
+                    <li>
+                        <strong>@(((OrderStatus)h.ToStatus).ToVietnamese())</strong>
+                        <span class="text-muted" style="font-size:0.82rem;">• @h.ChangedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</span>
+                        <div class="text-muted" style="font-size:0.88rem;">@h.Reason</div>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:20px;">
+        <div class="card">
+            <h3 style="margin-top:0;">Thông tin giao nhận & Tổng tiền</h3>
+            <p><strong>Người nhận:</strong> @o.ShippingRecipientName (@o.ShippingPhone)</p>
+            <p><strong>Địa chỉ:</strong> @o.ShippingFullAddress</p>
+            <p><strong>Thanh toán:</strong> @(((PaymentMethodType)o.PaymentMethod).ToVietnamese())</p>
+            @if (o.RequiresCallConfirm)
+            {
+                <div class="badge badge-warning" style="margin-bottom:10px;">Nhân viên sẽ liên hệ xác nhận trước khi giao</div>
+            }
+            @foreach (var sh in o.Shipments)
+            {
+                if (!string.IsNullOrWhiteSpace(sh.TrackingNumber))
+                {
+                    <p><strong>Vận chuyển:</strong> @sh.CarrierName — Mã vận đơn: <code>@sh.TrackingNumber</code></p>
+                }
+            }
+            <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;" />
+            <div class="summary-line"><span>Tạm tính</span><span>@o.SubTotal.ToString("N0")₫</span></div>
+            <div class="summary-line"><span>Phí vận chuyển</span><span>@o.ShippingFee.ToString("N0")₫</span></div>
+            <div class="summary-line"><span>Giảm giá</span><span>-@o.DiscountAmount.ToString("N0")₫</span></div>
+            <div class="summary-line summary-total"><span>Tổng cộng</span><span>@o.TotalAmount.ToString("N0")₫</span></div>
+        </div>
+
+        @if (Model.CanCustomerCancel)
+        {
+            <div class="card">
+                <h3 style="margin-top:0;">Hủy đơn hàng</h3>
+                <form asp-controller="MyOrders" asp-action="Cancel" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                    <div class="form-group">
+                        <label>Lý do hủy đơn</label>
+                        <input name="reason" class="form-control" required placeholder="Đổi ý / đổi địa chỉ nhận hàng..." />
+                    </div>
+                    <button type="submit" class="btn btn-danger" style="width:100%;">Hủy đơn hàng</button>
+                </form>
+            </div>
+        }
+
+        @if (Model.CanCustomerRequestReturn)
+        {
+            <div class="card">
+                <h3 style="margin-top:0;">Yêu cầu đổi trả sản phẩm</h3>
+                <form asp-controller="MyOrders" asp-action="RequestReturn" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                    <div class="form-group">
+                        <label>Lý do đổi trả</label>
+                        <textarea name="reason" class="form-control" rows="2" required placeholder="Mô tả tình trạng sản phẩm..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label><input type="checkbox" name="isIntact" value="true" required /> Tôi xác nhận sản phẩm còn nguyên tình trạng, tem mác &amp; phụ kiện</label>
+                    </div>
+                    <button type="submit" class="btn btn-accent" style="width:100%;">Gửi yêu cầu đổi trả</button>
+                </form>
+            </div>
+        }
+    </div>
+</div>

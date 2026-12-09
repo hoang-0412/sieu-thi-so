@@ -1,0 +1,68 @@
+@model List<User>
+@{
+    ViewData["Title"] = "Quản lý người dùng & Phân quyền";
+    var allRoles = ViewBag.AllRoles as List<Role> ?? [];
+}
+
+<partial name="_AdminNav" />
+
+<div class="card table-wrap">
+    <h2 style="margin-top:0;">👥 Quản lý người dùng &amp; Phân quyền</h2>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Họ tên</th>
+                <th>Email / SĐT</th>
+                <th>Xác thực</th>
+                <th>Vai trò hiện tại</th>
+                <th>Cấp / Gỡ vai trò</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var u in Model)
+            {
+                string RoleLabel(string rName) => rName switch
+                {
+                    RoleNames.Customer => "Khách hàng",
+                    RoleNames.Sales => "Bán hàng",
+                    RoleNames.Warehouse => "Kho vận",
+                    RoleNames.Admin => "Quản trị viên",
+                    _ => rName
+                };
+                <tr>
+                    <td><strong>@u.FullName</strong></td>
+                    <td>
+                        <div>@u.Email</div>
+                        <div class="text-muted" style="font-size:0.8rem;">@(u.PhoneNumber ?? "-")</div>
+                    </td>
+                    <td>
+                        <span class="badge @(u.IsEmailConfirmed ? "badge-success" : "badge-warning")">@(u.IsEmailConfirmed ? "Đã xác thực" : "Chưa xác thực")</span>
+                    </td>
+                    <td>
+                        @foreach (var r in u.Roles)
+                        {
+                            <span class="badge badge-primary">@RoleLabel(r.Name)</span>
+                        }
+                    </td>
+                    <td>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            @foreach (var role in allRoles)
+                            {
+                                var hasRole = u.Roles.Any(r => r.Id == role.Id);
+                                <form asp-controller="AdminUsers" asp-action="ToggleRole" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="userId" value="@u.Id" />
+                                    <input type="hidden" name="roleName" value="@role.Name" />
+                                    <input type="hidden" name="grant" value="@((!hasRole).ToString().ToLower())" />
+                                    <button type="submit" class="btn btn-sm @(hasRole ? "btn-primary" : "btn-outline")">
+                                        @(hasRole ? "✓ " : "+ ")@RoleLabel(role.Name)
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

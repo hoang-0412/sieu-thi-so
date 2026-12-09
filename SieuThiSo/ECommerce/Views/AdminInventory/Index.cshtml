@@ -1,0 +1,91 @@
+@model InventoryPageViewModel
+@{
+    ViewData["Title"] = "Quản lý kho";
+}
+
+<partial name="_AdminNav" />
+
+<div class="card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <div>
+        <h2 style="margin:0;">🏭 Quản lý tồn kho & Kiểm kê</h2>
+        <span class="text-muted">Cảnh báo tự động khi Khả dụng ≤ Ngưỡng tối thiểu</span>
+    </div>
+    <div style="display:flex; gap:8px;">
+        <a class="btn @(Model.OnlyLowStock ? "btn-outline" : "btn-primary")" asp-controller="AdminInventory" asp-action="Index" asp-route-onlyLowStock="false">Tất cả mặt hàng</a>
+        <a class="btn @(Model.OnlyLowStock ? "btn-danger" : "btn-outline")" asp-controller="AdminInventory" asp-action="Index" asp-route-onlyLowStock="true">⚠ Chỉ xem sắp hết hàng</a>
+    </div>
+</div>
+
+<div class="card table-wrap" style="margin-bottom:22px;">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>SKU</th>
+                <th>Sản phẩm</th>
+                <th>Thực tế</th>
+                <th>Đang giữ</th>
+                <th>Khả dụng</th>
+                <th>Ngưỡng min</th>
+                <th>Nhập kho</th>
+                <th>Kiểm kê / Điều chỉnh</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model.Items)
+            {
+                <tr>
+                    <td><code>@item.Sku</code></td>
+                    <td>
+                        <strong>@item.ProductName</strong>
+                        <div class="text-muted" style="font-size:0.8rem;">@item.VariantInfo</div>
+                    </td>
+                    <td>@item.QuantityOnHand</td>
+                    <td>@item.QuantityReserved</td>
+                    <td>
+                        <span class="badge @(item.IsLowStock ? "badge-danger" : "badge-success")">@item.QuantityAvailable</span>
+                    </td>
+                    <td>@item.MinStockThreshold</td>
+                    <td>
+                        <form asp-controller="AdminInventory" asp-action="StockIn" method="post" style="display:flex; gap:6px; align-items:center;">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="variantId" value="@item.VariantId" />
+                            <input type="number" name="quantity" value="10" min="1" class="form-control" style="width:70px;" />
+                            <input type="text" name="note" placeholder="Phiếu nhập" class="form-control" style="width:110px;" />
+                            <button type="submit" class="btn btn-success btn-sm">+ Nhập</button>
+                        </form>
+                    </td>
+                    <td>
+                        <form asp-controller="AdminInventory" asp-action="Adjust" method="post" style="display:flex; gap:6px; align-items:center;">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="variantId" value="@item.VariantId" />
+                            <input type="number" name="newQuantityOnHand" value="@item.QuantityOnHand" min="0" class="form-control" style="width:70px;" title="Tồn thực tế" />
+                            <input type="number" name="minThreshold" value="@item.MinStockThreshold" min="0" class="form-control" style="width:60px;" title="Ngưỡng tối thiểu" />
+                            <input type="text" name="reason" value="Kiểm kê định kỳ" class="form-control" style="width:110px;" />
+                            <button type="submit" class="btn btn-outline btn-sm">Lưu</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<div class="card table-wrap">
+    <h3 style="margin-top:0;">Lịch sử biến động kho gần đây</h3>
+    <table class="table">
+        <thead><tr><th>Thời gian</th><th>SKU / Sản phẩm</th><th>Loại</th><th>Thay đổi</th><th>Ghi chú</th><th>Người thao tác</th></tr></thead>
+        <tbody>
+            @foreach (var m in Model.RecentMovements)
+            {
+                <tr>
+                    <td style="font-size:0.82rem;">@m.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    <td><code>@m.Variant.Sku</code> • @m.Variant.Product.Name</td>
+                    <td><span class="badge badge-info">@(((StockMovementType)m.MovementType).ToVietnamese())</span></td>
+                    <td><strong style="color:@(m.QuantityChange >= 0 ? "var(--success)" : "var(--danger)")">@(m.QuantityChange >= 0 ? "+" : "")@m.QuantityChange</strong></td>
+                    <td>@m.Note</td>
+                    <td>@(m.CreatedByUser?.FullName ?? "Hệ thống")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

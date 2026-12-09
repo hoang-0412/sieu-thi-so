@@ -1,0 +1,100 @@
+@model ProductDetailViewModel
+@{
+    ViewData["Title"] = Model.Name;
+    var firstVariant = Model.Variants.FirstOrDefault();
+}
+
+<div class="detail-grid">
+    <div class="detail-gallery">
+        <img src="@Model.Images.First()" alt="@Model.Name" />
+    </div>
+
+    <div class="card">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            @if (!string.IsNullOrWhiteSpace(Model.BrandName))
+            {
+                <span class="badge badge-primary">@Model.BrandName</span>
+            }
+            @foreach (var cat in Model.CategoryNames)
+            {
+                <span class="badge badge-secondary">@cat</span>
+            }
+        </div>
+        <h1 style="margin:6px 0 10px; font-size:1.7rem;">@Model.Name</h1>
+
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+            <span id="selected-variant-price" style="font-size:1.7rem; font-weight:800; color:#dc2626;">
+                @((firstVariant?.Price ?? 0).ToString("N0"))₫
+            </span>
+            <span id="selected-variant-sku" class="text-muted">SKU: @(firstVariant?.Sku ?? "-")</span>
+            <span id="selected-variant-stock" class="badge @(firstVariant?.AvailableStock > 0 ? "badge-success" : "badge-danger")">
+                @(firstVariant?.AvailableStock > 0 ? $"Còn {firstVariant.AvailableStock} sản phẩm" : "Tạm hết hàng")
+            </span>
+        </div>
+
+        <p class="text-muted">@Model.Description</p>
+
+        @if (Model.Variants.Count > 0)
+        {
+            <form asp-controller="Cart" asp-action="Add" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+
+                <label style="font-weight:700; display:block; margin-top:16px;">Chọn phiên bản (Size / Màu):</label>
+                <div class="variant-list">
+                    @for (int i = 0; i < Model.Variants.Count; i++)
+                    {
+                        var v = Model.Variants[i];
+                        var label = string.Join(" - ", new[] { v.Size, v.Color }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                        <label class="variant-option @(i == 0 ? "selected" : "")">
+                            <span style="display:flex; align-items:center; gap:10px;">
+                                <input type="radio"
+                                       name="variantId"
+                                       value="@v.Id"
+                                       checked="@(i == 0)"
+                                       data-price="@v.Price"
+                                       data-sku="@v.Sku"
+                                       data-stock="@v.AvailableStock" />
+                                <span>
+                                    <strong>@(string.IsNullOrWhiteSpace(label) ? v.Sku : label)</strong>
+                                    <span class="text-muted" style="font-size:0.82rem; display:block;">SKU: @v.Sku • @v.WeightGram g</span>
+                                </span>
+                            </span>
+                            <span style="text-align:right;">
+                                <strong style="color:#dc2626;">@v.Price.ToString("N0")₫</strong>
+                                <span class="text-muted" style="font-size:0.78rem; display:block;">Khả dụng: @v.AvailableStock</span>
+                            </span>
+                        </label>
+                    }
+                </div>
+
+                <div style="display:flex; gap:12px; align-items:center; margin-top:16px;">
+                    <div>
+                        <label for="detail-qty-input" style="font-size:0.82rem; font-weight:600;">Số lượng</label>
+                        <input id="detail-qty-input" class="form-control" style="width:95px;" type="number" name="quantity" value="1" min="1" max="@Math.Max(1, firstVariant?.AvailableStock ?? 1)" />
+                    </div>
+                    <button id="detail-add-btn" type="submit" class="btn btn-primary btn-lg" style="flex:1; margin-top:20px;" disabled="@(firstVariant is null || firstVariant.AvailableStock <= 0)">
+                        🛒 Thêm vào giỏ hàng
+                    </button>
+                </div>
+            </form>
+        }
+        else
+        {
+            <div class="alert alert-warning">Sản phẩm hiện chưa có biến thể đang mở bán.</div>
+        }
+    </div>
+</div>
+
+@if (Model.RelatedProducts.Count > 0)
+{
+    <div class="section-head">
+        <h2>Sản phẩm liên quan</h2>
+    </div>
+    <div class="grid-4">
+        @foreach (var item in Model.RelatedProducts)
+        {
+            <partial name="_ProductCard" model="item" />
+        }
+    </div>
+}

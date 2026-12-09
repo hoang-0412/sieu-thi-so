@@ -1,0 +1,148 @@
+@model AdminProductFormViewModel
+@{
+    var isEdit = Model.Id.HasValue;
+    ViewData["Title"] = isEdit ? "Chỉnh sửa sản phẩm" : "Thêm sản phẩm mới";
+    var categories = ViewBag.Categories as List<Category> ?? [];
+    var brands = ViewBag.Brands as List<Brand> ?? [];
+    var existing = ViewBag.ExistingProduct as Product;
+}
+
+<partial name="_AdminNav" />
+
+<div class="checkout-grid">
+    <div class="card">
+        <h2 style="margin-top:0;">@ViewData["Title"]</h2>
+        <form asp-controller="AdminProducts" asp-action="Edit" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="Id" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+            <div class="form-group">
+                <label asp-for="Name">Tên sản phẩm</label>
+                <input asp-for="Name" class="form-control" />
+                <span asp-validation-for="Name" class="text-danger"></span>
+            </div>
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label asp-for="Slug">Slug (để trống tự tạo)</label>
+                    <input asp-for="Slug" class="form-control" />
+                </div>
+                <div class="form-group">
+                    <label asp-for="BrandId">Thương hiệu</label>
+                    <select asp-for="BrandId" class="form-control">
+                        <option value="">-- Chọn thương hiệu --</option>
+                        @foreach (var b in brands)
+                        {
+                            <option value="@b.Id">@b.Name</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label asp-for="Status">Trạng thái sản phẩm</label>
+                    <select asp-for="Status" class="form-control">
+                        <option value="0">Nháp</option>
+                        <option value="1">Đang bán</option>
+                        <option value="2">Ngừng bán</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label asp-for="ImageUrl">Hình ảnh minh họa</label>
+                    <select asp-for="ImageUrl" class="form-control">
+                        <option value="/images/products/phone.svg">Điện thoại</option>
+                        <option value="/images/products/laptop.svg">Laptop</option>
+                        <option value="/images/products/tablet.svg">Máy tính bảng</option>
+                        <option value="/images/products/headphone.svg">Tai nghe &amp; Loa</option>
+                        <option value="/images/products/accessory.svg">Phụ kiện</option>
+                        <option value="/images/products/watch.svg">Đồng hồ thông minh</option>
+                        <option value="/images/products/smart.svg">Thiết bị thông minh</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Danh mục (chọn nhiều)</label>
+                <div style="display:flex; gap:10px; flex-wrap:wrap; padding:10px; border:1px solid var(--border); border-radius:8px;">
+                    @foreach (var c in categories)
+                    {
+                        <label style="display:inline-flex; align-items:center; gap:5px; font-weight:500;">
+                            <input type="checkbox" name="SelectedCategoryIds" value="@c.Id" checked="@Model.SelectedCategoryIds.Contains(c.Id)" />
+                            @c.Name
+                        </label>
+                    }
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Description">Mô tả chi tiết</label>
+                <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+            </div>
+
+            @if (!isEdit)
+            {
+                <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
+                <h4>Biến thể khởi tạo</h4>
+                <div class="grid-3">
+                    <div class="form-group"><label>SKU</label><input asp-for="InitialSku" class="form-control" placeholder="VD: IP16-128" /></div>
+                    <div class="form-group"><label>Size / Dung lượng</label><input asp-for="InitialSize" class="form-control" /></div>
+                    <div class="form-group"><label>Màu sắc</label><input asp-for="InitialColor" class="form-control" /></div>
+                </div>
+                <div class="grid-3">
+                    <div class="form-group"><label>Giá bán (₫)</label><input asp-for="InitialPrice" class="form-control" type="number" /></div>
+                    <div class="form-group"><label>Khối lượng (g)</label><input asp-for="InitialWeightGram" class="form-control" type="number" /></div>
+                    <div class="form-group"><label>Tồn kho đầu</label><input asp-for="InitialStock" class="form-control" type="number" /></div>
+                </div>
+            }
+
+            <button type="submit" class="btn btn-primary btn-lg">Lưu sản phẩm</button>
+            <a class="btn btn-outline" asp-controller="AdminProducts" asp-action="Index">Quay lại</a>
+        </form>
+    </div>
+
+    @if (existing is not null)
+    {
+        <div class="card">
+            <h3 style="margin-top:0;">Phiên bản &amp; Giá bán</h3>
+            @foreach (var v in existing.ProductVariants)
+            {
+                <form asp-controller="AdminProducts" asp-action="UpdateVariantPrice" method="post" style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="productId" value="@existing.Id" />
+                    <input type="hidden" name="variantId" value="@v.Id" />
+                    <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                        <strong><code>@v.Sku</code> • @v.Size / @v.Color</strong>
+                        <span class="text-muted">Tồn: @(v.InventoryItem?.QuantityOnHand ?? 0)</span>
+                    </div>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <input type="number" name="price" value="@v.Price" class="form-control" style="width:140px;" />
+                        <label style="display:flex; gap:4px; align-items:center; margin:0;">
+                            <input type="checkbox" name="isActive" value="true" checked="@v.IsActive" /> Đang bán
+                        </label>
+                        <button type="submit" class="btn btn-primary btn-sm">Cập nhật giá</button>
+                    </div>
+                </form>
+            }
+
+            <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
+            <h4>Thêm biến thể mới</h4>
+            <form asp-controller="AdminProducts" asp-action="AddVariant" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ProductId" value="@existing.Id" />
+                <div class="grid-3">
+                    <div class="form-group"><label>SKU</label><input name="Sku" class="form-control" required /></div>
+                    <div class="form-group"><label>Size</label><input name="Size" class="form-control" /></div>
+                    <div class="form-group"><label>Màu</label><input name="Color" class="form-control" /></div>
+                </div>
+                <div class="grid-3">
+                    <div class="form-group"><label>Giá bán</label><input name="Price" type="number" class="form-control" required /></div>
+                    <div class="form-group"><label>Khối lượng (g)</label><input name="WeightGram" type="number" value="300" class="form-control" /></div>
+                    <div class="form-group"><label>Tồn đầu</label><input name="InitialStock" type="number" value="10" class="form-control" /></div>
+                </div>
+                <button type="submit" class="btn btn-outline">+ Thêm biến thể</button>
+            </form>
+        </div>
+    }
+</div>

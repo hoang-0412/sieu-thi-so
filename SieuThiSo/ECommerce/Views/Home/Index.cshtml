@@ -1,0 +1,103 @@
+@model HomeIndexViewModel
+@{
+    ViewData["Title"] = "Trang chủ";
+}
+
+<section class="hero">
+    <div>
+        <div class="hero-tags">
+            <span class="hero-tag">Hàng chính hãng 100%</span>
+            <span class="hero-tag">Giao nhanh toàn quốc</span>
+            <span class="hero-tag">Đổi trả dễ dàng 7 ngày</span>
+        </div>
+        <h1>Siêu Thị Số — Công nghệ chính hãng, giao nhanh toàn quốc</h1>
+        <p>Khám phá điện thoại flagship, laptop hiệu năng cao và phụ kiện thông minh với tồn kho minh bạch theo thời gian thực và đổi trả linh hoạt trong 7 ngày.</p>
+        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            <a class="btn btn-accent btn-lg" asp-controller="Catalog" asp-action="Index">Mua sắm ngay</a>
+            @if (User.Identity?.IsAuthenticated != true)
+            {
+                <a class="btn btn-outline btn-lg" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.35);" asp-controller="Account" asp-action="Register">Đăng ký thành viên</a>
+            }
+            else
+            {
+                <a class="btn btn-outline btn-lg" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.35);" asp-controller="MyOrders" asp-action="Index">Đơn hàng của tôi</a>
+            }
+        </div>
+    </div>
+    <div class="hero-stats">
+        <div class="hero-stat-box">
+            <strong>@Model.Categories.Count danh mục</strong>
+            <span>Sản phẩm công nghệ đa dạng</span>
+        </div>
+        <div class="hero-stat-box">
+            <strong>@Model.Brands.Count thương hiệu</strong>
+            <span>Đối tác phân phối chính hãng</span>
+        </div>
+        <div class="hero-stat-box">
+            <strong>7 ngày</strong>
+            <span>Hỗ trợ đổi trả tận tâm</span>
+        </div>
+        <div class="hero-stat-box">
+            <strong>100%</strong>
+            <span>Thanh toán an toàn, bảo mật</span>
+        </div>
+    </div>
+</section>
+
+@if (Model.ActiveVouchers.Count > 0)
+{
+    <div class="section-head">
+        <h2>🎟 Mã giảm giá đang áp dụng</h2>
+        <span class="text-muted">Áp dụng tối đa 1 mã ưu đãi cho mỗi đơn hàng</span>
+    </div>
+    <div class="voucher-grid">
+        @foreach (var v in Model.ActiveVouchers)
+        {
+            <div class="voucher-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <span class="voucher-code">@v.Code</span>
+                    <span class="badge badge-warning">@(((VoucherDiscountType)v.DiscountType).ToVietnamese())</span>
+                </div>
+                <div style="font-weight:700; font-size:0.95rem;">
+                    @if ((VoucherDiscountType)v.DiscountType == VoucherDiscountType.Percentage)
+                    {
+                        <span>Giảm @v.DiscountValue.ToString("0")% @(v.MaxDiscountAmount.HasValue ? $"(tối đa {v.MaxDiscountAmount:N0}₫)" : "")</span>
+                    }
+                    else if ((VoucherDiscountType)v.DiscountType == VoucherDiscountType.FixedAmount)
+                    {
+                        <span>Giảm ngay @v.DiscountValue.ToString("N0")₫</span>
+                    }
+                    else
+                    {
+                        <span>Miễn phí vận chuyển @(v.MaxDiscountAmount.HasValue ? $"(tối đa {v.MaxDiscountAmount:N0}₫)" : "")</span>
+                    }
+                </div>
+                <div class="text-muted" style="font-size:0.8rem; margin-top:4px;">
+                    Đơn tối thiểu: @v.MinOrderValue.ToString("N0")₫
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<div class="section-head">
+    <h2>🔥 Sản phẩm nổi bật</h2>
+    <a class="btn btn-outline btn-sm" asp-controller="Catalog" asp-action="Index">Xem tất cả →</a>
+</div>
+<div class="grid-4">
+    @foreach (var item in Model.FeaturedProducts)
+    {
+        <partial name="_ProductCard" model="item" />
+    }
+</div>
+
+<div class="section-head">
+    <h2>⭐ Bán chạy nhất</h2>
+    <a class="btn btn-outline btn-sm" asp-controller="Catalog" asp-action="Index" asp-route-Sort="bestselling">Xếp hạng bán chạy →</a>
+</div>
+<div class="grid-4">
+    @foreach (var item in Model.BestSellers)
+    {
+        <partial name="_ProductCard" model="item" />
+    }
+</div>

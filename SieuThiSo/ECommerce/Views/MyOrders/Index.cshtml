@@ -1,0 +1,59 @@
+@model List<OrderSummaryViewModel>
+@{
+    ViewData["Title"] = "Đơn hàng của tôi";
+}
+
+<h1 style="margin-top:0;">📦 Lịch sử đơn hàng của tôi</h1>
+
+@if (Model.Count == 0)
+{
+    <div class="card" style="text-align:center; padding:40px;">
+        <p class="text-muted">Bạn chưa có đơn hàng nào.</p>
+        <a class="btn btn-primary" asp-controller="Catalog" asp-action="Index">Mua sắm ngay</a>
+    </div>
+}
+else
+{
+    <div class="card table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Mã đơn</th>
+                    <th>Ngày đặt</th>
+                    <th>Số SP</th>
+                    <th>Thanh toán</th>
+                    <th>Tổng tiền</th>
+                    <th>Trạng thái</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in Model)
+                {
+                    var st = (OrderStatus)o.Status;
+                    <tr>
+                        <td><strong>@o.OrderCode</strong></td>
+                        <td>@o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@o.ItemCount</td>
+                        <td>@(((PaymentMethodType)o.PaymentMethod).ToVietnamese())</td>
+                        <td><strong>@o.TotalAmount.ToString("N0")₫</strong></td>
+                        <td>
+                            <span class="badge @st.ToBadgeClass()">@st.ToVietnamese()</span>
+                            @if (o.HasPendingReturnRequest)
+                            {
+                                <span class="badge badge-warning">Đang yêu cầu đổi trả</span>
+                            }
+                        </td>
+                        <td>
+                            <a class="btn btn-outline btn-sm" asp-controller="MyOrders" asp-action="Detail" asp-route-orderCode="@o.OrderCode">Chi tiết</a>
+                            @if (st == OrderStatus.PendingPayment)
+                            {
+                                <a class="btn btn-primary btn-sm" asp-controller="Payment" asp-action="Gateway" asp-route-orderCode="@o.OrderCode">Thanh toán</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

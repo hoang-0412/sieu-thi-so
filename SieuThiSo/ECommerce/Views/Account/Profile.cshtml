@@ -1,0 +1,122 @@
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "Tài khoản & Địa chỉ";
+}
+
+<h1 style="margin-top:0;">👤 Tài khoản của tôi</h1>
+
+<div class="grid-2" style="align-items:start;">
+    <div class="card">
+        <h3 style="margin-top:0;">Thông tin cá nhân</h3>
+        <div class="summary-line"><span>Họ tên:</span><strong>@Model.FullName</strong></div>
+        <div class="summary-line"><span>Email:</span><strong>@Model.Email</strong></div>
+        <div class="summary-line"><span>Trạng thái email:</span>
+            @if (Model.IsEmailConfirmed)
+            {
+                <span class="badge badge-success">Đã xác thực</span>
+            }
+            else
+            {
+                <span class="badge badge-warning">Chưa xác thực</span>
+            }
+        </div>
+        <div class="summary-line"><span>Số điện thoại:</span><span>@(Model.PhoneNumber ?? "-")</span></div>
+        <div class="summary-line"><span>Vai trò:</span>
+            <span>
+                @foreach (var r in Model.Roles)
+                {
+                    <span class="badge badge-primary">@r</span>
+                }
+            </span>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
+        <h3>Đổi mật khẩu</h3>
+        <form asp-controller="Account" asp-action="ChangePassword" method="post">
+            @Html.AntiForgeryToken()
+            <div class="form-group">
+                <label>Mật khẩu hiện tại</label>
+                <input type="password" name="CurrentPassword" class="form-control" required />
+            </div>
+            <div class="form-group">
+                <label>Mật khẩu mới</label>
+                <input type="password" name="NewPassword" class="form-control" required minlength="6" />
+            </div>
+            <div class="form-group">
+                <label>Xác nhận mật khẩu mới</label>
+                <input type="password" name="ConfirmPassword" class="form-control" required minlength="6" />
+            </div>
+            <button type="submit" class="btn btn-outline">Đổi mật khẩu</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">📍 Sổ địa chỉ giao hàng</h3>
+        @if (Model.Addresses.Count == 0)
+        {
+            <p class="text-muted">Chưa có địa chỉ giao hàng nào.</p>
+        }
+        else
+        {
+            @foreach (var addr in Model.Addresses)
+            {
+                <div style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <strong>@addr.RecipientName • @addr.PhoneNumber</strong>
+                        @if (addr.IsDefault)
+                        {
+                            <span class="badge badge-success">Mặc định</span>
+                        }
+                    </div>
+                    <div class="text-muted" style="font-size:0.88rem; margin:4px 0 8px;">
+                        @addr.StreetAddress, @addr.Ward, @addr.District, @addr.Province
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        @if (!addr.IsDefault)
+                        {
+                            <form asp-controller="Account" asp-action="SetDefaultAddress" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="addressId" value="@addr.Id" />
+                                <button type="submit" class="btn btn-outline btn-sm">Đặt mặc định</button>
+                            </form>
+                        }
+                        <form asp-controller="Account" asp-action="DeleteAddress" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="addressId" value="@addr.Id" />
+                            <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+                        </form>
+                    </div>
+                </div>
+            }
+        }
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
+        <h4>Thêm địa chỉ mới</h4>
+        <form asp-controller="Account" asp-action="SaveAddress" method="post">
+            @Html.AntiForgeryToken()
+            <div class="grid-2">
+                <div class="form-group">
+                    <label>Người nhận</label>
+                    <input name="RecipientName" class="form-control" required />
+                </div>
+                <div class="form-group">
+                    <label>Số điện thoại</label>
+                    <input name="PhoneNumber" class="form-control" required />
+                </div>
+            </div>
+            <div class="grid-3">
+                <div class="form-group"><label>Tỉnh/TP</label><input name="Province" class="form-control" required value="TP. Hồ Chí Minh" /></div>
+                <div class="form-group"><label>Quận/Huyện</label><input name="District" class="form-control" required /></div>
+                <div class="form-group"><label>Phường/Xã</label><input name="Ward" class="form-control" required /></div>
+            </div>
+            <div class="form-group">
+                <label>Địa chỉ đường/số nhà</label>
+                <input name="StreetAddress" class="form-control" required />
+            </div>
+            <div class="form-group">
+                <label><input type="checkbox" name="IsDefault" value="true" /> Đặt làm địa chỉ mặc định</label>
+            </div>
+            <button type="submit" class="btn btn-primary">Lưu địa chỉ</button>
+        </form>
+    </div>
+</div>
