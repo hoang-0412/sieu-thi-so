@@ -1,0 +1,125 @@
+@using System.Security.Claims
+@inject ECommerce.Services.CartService CartService
+@inject ECommerce.Services.CatalogService CatalogService
+@{
+    Guid? currentUserId = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
+    var cartCount = await CartService.GetCartItemCountAsync(currentUserId);
+    var categories = await CatalogService.GetCategoryTreeAsync();
+    var isStaff = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Sales) || User.IsInRole(RoleNames.Warehouse);
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Siêu Thị Số</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="topbar">
+        <div class="container topbar-inner">
+            <span>Siêu Thị Số — Hệ thống bán lẻ công nghệ chính hãng | Hotline: 1900 6868</span>
+            <span>Hỗ trợ COD, Chuyển khoản, VNPay/MoMo • Đổi trả 7 ngày</span>
+        </div>
+    </div>
+
+    <header class="site-header">
+        <div class="container">
+            <div class="header-main">
+                <a class="brand-logo" asp-controller="Home" asp-action="Index">
+                    <span class="brand-badge">S</span>
+                    <span>Siêu Thị Số</span>
+                </a>
+
+                <form class="search-form" asp-controller="Catalog" asp-action="Index" method="get">
+                    <input type="text" name="Q" value="@Context.Request.Query["Q"]" placeholder="Tìm điện thoại, laptop, tai nghe, phụ kiện..." />
+                    <button type="submit">Tìm kiếm</button>
+                </form>
+
+                <div class="header-actions">
+                    <a class="nav-pill" asp-controller="Cart" asp-action="Index">
+                        🛒 Giỏ hàng <span class="cart-count">@cartCount</span>
+                    </a>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <a class="nav-pill" asp-controller="MyOrders" asp-action="Index">📦 Đơn hàng</a>
+                        <a class="nav-pill" asp-controller="Account" asp-action="Profile">👤 @User.Identity.Name</a>
+                        <form asp-controller="Account" asp-action="Logout" method="post" style="display:inline;">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="nav-pill">Đăng xuất</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="nav-pill" asp-controller="Account" asp-action="Login">Đăng nhập</a>
+                        <a class="nav-pill nav-pill-primary" asp-controller="Account" asp-action="Register">Đăng ký</a>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="subnav">
+            <div class="container subnav-links">
+                <a asp-controller="Catalog" asp-action="Index">Tất cả sản phẩm</a>
+                @foreach (var cat in categories)
+                {
+                    <a asp-controller="Catalog" asp-action="Index" asp-route-Category="@cat.Slug">@cat.Name</a>
+                }
+                @if (isStaff)
+                {
+                    <a class="subnav-staff" asp-controller="AdminDashboard" asp-action="Index">⚙ Khu vực Quản trị / Nhân viên</a>
+                }
+            </div>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="container">
+            @if (TempData["Success"] is string okMsg)
+            {
+                <div class="alert alert-success"><span>✅ @okMsg</span></div>
+            }
+            @if (TempData["Error"] is string errMsg)
+            {
+                <div class="alert alert-danger"><span>⚠️ @errMsg</span></div>
+            }
+            @if (TempData["Info"] is string infoMsg)
+            {
+                <div class="alert alert-info"><span>ℹ️ @infoMsg</span></div>
+            }
+            @if (TempData["SimulatedEmailLink"] is string emailLink)
+            {
+                <div class="alert alert-warning">
+                    <span>📧 <strong>Thông báo xác thực:</strong> @(TempData["SimulatedEmailLabel"] ?? "Xác nhận")</span>
+                    <a class="btn btn-sm btn-primary" href="@emailLink">Xác nhận ngay</a>
+                </div>
+            }
+
+            @RenderBody()
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-grid">
+            <div>
+                <h4>Siêu Thị Số</h4>
+                <p>Hệ thống bán lẻ điện thoại, laptop, máy tính bảng và phụ kiện công nghệ chính hãng. Cam kết chất lượng, giao hàng nhanh toàn quốc và hỗ trợ đổi trả trong 7 ngày.</p>
+            </div>
+            <div>
+                <h4>Khách hàng</h4>
+                <p><a asp-controller="Catalog" asp-action="Index">Danh mục sản phẩm</a></p>
+                <p><a asp-controller="Cart" asp-action="Index">Giỏ hàng của bạn</a></p>
+                <p><a asp-controller="MyOrders" asp-action="Index">Theo dõi đơn hàng</a></p>
+            </div>
+            <div>
+                <h4>Chính sách &amp; Hỗ trợ</h4>
+                <p>Chính sách vận chuyển &amp; giao nhận</p>
+                <p>Chính sách đổi trả trong 7 ngày</p>
+                <p>Hotline: 1900 6868 • hotro@sieuthiso.vn</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

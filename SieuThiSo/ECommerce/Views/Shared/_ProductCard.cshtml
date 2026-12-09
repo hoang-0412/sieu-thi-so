@@ -1,0 +1,47 @@
+@model ProductCardViewModel
+<article class="product-card">
+    <a class="product-thumb" asp-controller="Catalog" asp-action="Detail" asp-route-slug="@Model.Slug">
+        @if (!string.IsNullOrWhiteSpace(Model.BrandName))
+        {
+            <span class="product-brand-tag">@Model.BrandName</span>
+        }
+        <img src="@Model.ImageUrl" alt="@Model.Name" />
+    </a>
+    <div class="product-body">
+        <a class="product-title" asp-controller="Catalog" asp-action="Detail" asp-route-slug="@Model.Slug">@Model.Name</a>
+        <div class="product-price">
+            @Model.MinPrice.ToString("N0")₫
+            @if (Model.MaxPrice > Model.MinPrice)
+            {
+                <span class="text-muted" style="font-size:0.82rem; font-weight:500;"> - @Model.MaxPrice.ToString("N0")₫</span>
+            }
+        </div>
+        <div class="product-meta">
+            @if (Model.TotalAvailable > 0)
+            {
+                <span class="badge badge-success">Còn @Model.TotalAvailable sp</span>
+            }
+            else
+            {
+                <span class="badge badge-danger">Hết hàng</span>
+            }
+            @if (Model.CategoryNames.Count > 0)
+            {
+                <span>• @string.Join(", ", Model.CategoryNames.Take(2))</span>
+            }
+        </div>
+        <div class="product-actions">
+            <a class="btn btn-outline btn-sm" style="flex:1;" asp-controller="Catalog" asp-action="Detail" asp-route-slug="@Model.Slug">Chi tiết</a>
+            @if (Model.DefaultVariantId.HasValue && Model.TotalAvailable > 0)
+            {
+                <form asp-controller="Cart" asp-action="Add" method="post" style="flex:1;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="variantId" value="@Model.DefaultVariantId.Value" />
+                    <input type="hidden" name="quantity" value="1" />
+                    <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+                    <button type="submit" class="btn btn-primary btn-sm" style="width:100%;">+ Giỏ hàng</button>
+                </form>
+            }
+        </div>
+    </div>
+</article>

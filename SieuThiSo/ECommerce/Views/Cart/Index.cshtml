@@ -1,0 +1,104 @@
+@model CartViewModel
+@{
+    ViewData["Title"] = "Giỏ hàng";
+}
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+    <h1 style="margin:0;">🛒 Giỏ hàng của bạn</h1>
+    @if (Model.Items.Count > 0)
+    {
+        <form asp-controller="Cart" asp-action="Clear" method="post">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-outline btn-sm">🗑 Xóa toàn bộ giỏ hàng</button>
+        </form>
+    }
+</div>
+
+@if (Model.Items.Count == 0)
+{
+    <div class="card" style="text-align:center; padding:42px;">
+        <p class="text-muted">Giỏ hàng đang trống. Hãy chọn sản phẩm bạn yêu thích!</p>
+        <a class="btn btn-primary" asp-controller="Catalog" asp-action="Index">Khám phá sản phẩm</a>
+    </div>
+}
+else
+{
+    <div class="checkout-grid">
+        <div class="card table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Sản phẩm</th>
+                        <th>Đơn giá</th>
+                        <th>Số lượng</th>
+                        <th>Thành tiền</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td>
+                                <div style="display:flex; gap:12px; align-items:center;">
+                                    <img src="@item.ImageUrl" alt="@item.ProductName" style="width:58px; height:58px; object-fit:contain; background:#f8fafc; border-radius:8px; padding:4px;" />
+                                    <div>
+                                        <a asp-controller="Catalog" asp-action="Detail" asp-route-slug="@item.ProductSlug"><strong>@item.ProductName</strong></a>
+                                        <div class="text-muted" style="font-size:0.82rem;">@item.VariantInfo</div>
+                                        <div class="text-muted" style="font-size:0.8rem;">Còn @item.AvailableStock sản phẩm</div>
+                                        @if (!string.IsNullOrWhiteSpace(item.WarningMessage))
+                                        {
+                                            <div class="text-danger" style="font-weight:600;">⚠ @item.WarningMessage</div>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                            <td>@item.UnitPrice.ToString("N0")₫</td>
+                            <td>
+                                <form asp-controller="Cart" asp-action="Update" method="post" style="display:flex; gap:6px; align-items:center;">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="cartItemId" value="@item.CartItemId" />
+                                    <input type="number" name="quantity" value="@item.Quantity" min="1" max="@Math.Max(1, item.AvailableStock)" class="form-control" style="width:72px;" />
+                                    <button type="submit" class="btn btn-outline btn-sm">Cập nhật</button>
+                                </form>
+                            </td>
+                            <td><strong>@item.LineTotal.ToString("N0")₫</strong></td>
+                            <td>
+                                <form asp-controller="Cart" asp-action="Remove" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="cartItemId" value="@item.CartItemId" />
+                                    <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h3 style="margin-top:0;">Tóm tắt giỏ hàng</h3>
+            <div class="summary-line">
+                <span>Số lượng sản phẩm</span>
+                <strong>@Model.TotalQuantity</strong>
+            </div>
+            <div class="summary-line">
+                <span>Tổng khối lượng</span>
+                <span>@Model.TotalWeightGram g</span>
+            </div>
+            <div class="summary-line summary-total">
+                <span>Tạm tính</span>
+                <span>@Model.SubTotal.ToString("N0")₫</span>
+            </div>
+            <p class="text-muted" style="font-size:0.82rem;">
+                @if (User.Identity?.IsAuthenticated != true)
+                {
+                    <span>Đăng nhập để đồng bộ giỏ hàng và áp dụng mã ưu đãi dành cho thành viên.</span>
+                }
+            </p>
+            <a class="btn btn-primary btn-lg" style="width:100%;" asp-controller="Checkout" asp-action="Index">
+                Tiến hành đặt hàng →
+            </a>
+        </div>
+    </div>
+}

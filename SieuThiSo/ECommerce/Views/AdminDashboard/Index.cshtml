@@ -1,0 +1,184 @@
+@model DashboardReportViewModel
+@{
+    ViewData["Title"] = "Báo cáo & Tổng quan Quản trị";
+    var maxDaily = Model.DailyRevenue.Count > 0 ? Math.Max(1m, Model.DailyRevenue.Max(x => x.Revenue)) : 1m;
+    var maxMonthly = Model.MonthlyRevenue.Count > 0 ? Math.Max(1m, Model.MonthlyRevenue.Max(x => x.Revenue)) : 1m;
+}
+
+<partial name="_AdminNav" />
+
+<div class="card" style="margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <form method="get" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <label style="font-weight:600;">Từ ngày:</label>
+        <input type="date" name="fromDate" value="@Model.FromDate.ToString("yyyy-MM-dd")" class="form-control" style="width:160px;" />
+        <label style="font-weight:600;">Đến ngày:</label>
+        <input type="date" name="toDate" value="@Model.ToDate.ToString("yyyy-MM-dd")" class="form-control" style="width:160px;" />
+        <button type="submit" class="btn btn-primary">Xem báo cáo</button>
+    </form>
+    <a class="btn btn-outline" asp-controller="AdminDashboard" asp-action="ExportCsv"
+       asp-route-fromDate="@Model.FromDate.ToString("yyyy-MM-dd")"
+       asp-route-toDate="@Model.ToDate.ToString("yyyy-MM-dd")">
+        ⬇ Xuất báo cáo CSV
+    </a>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-label">Doanh thu kỳ chọn</div>
+        <div class="kpi-value" style="color:var(--primary);">@Model.TotalRevenue.ToString("N0")₫</div>
+        <div class="text-muted" style="font-size:0.8rem;">Tháng này: @Model.MonthRevenue.ToString("N0")₫ • Hôm nay: @Model.TodayRevenue.ToString("N0")₫</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Tổng đơn / Chờ xử lý</div>
+        <div class="kpi-value" style="color:var(--warning);">@Model.PendingOrdersCount / @Model.TotalOrders</div>
+        <div class="text-muted" style="font-size:0.8rem;">@Model.ActiveProductsCount sản phẩm đang bán</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Tổng giá trị tồn kho</div>
+        <div class="kpi-value" style="color:var(--success);">@Model.TotalInventoryValue.ToString("N0")₫</div>
+        <div class="text-muted" style="font-size:0.8rem;">@Model.TotalOnHand tồn thực • @Model.TotalReserved đang giữ</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Cảnh báo tồn kho thấp</div>
+        <div class="kpi-value" style="color:var(--danger);">@Model.LowStockCount mặt hàng</div>
+        <div class="text-muted" style="font-size:0.8rem;">Trên tổng số @Model.TotalSkus phiên bản</div>
+    </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:20px;">
+    <div class="card">
+        <h3 style="margin-top:0;">📈 Doanh thu 14 ngày gần nhất</h3>
+        <div class="bar-chart">
+            @foreach (var d in Model.DailyRevenue)
+            {
+                var pct = (int)Math.Round(d.Revenue / maxDaily * 100m);
+                <div class="bar-col" title="@d.Label: @d.Revenue.ToString("N0")₫ (@d.OrderCount đơn)">
+                    <div class="bar-fill" style="height:@Math.Max(4, pct)%;"></div>
+                    <span class="bar-label">@d.Label</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">📆 Doanh thu 6 tháng gần nhất</h3>
+        <div class="bar-chart">
+            @foreach (var m in Model.MonthlyRevenue)
+            {
+                var pct = (int)Math.Round(m.Revenue / maxMonthly * 100m);
+                <div class="bar-col" title="@m.Label: @m.Revenue.ToString("N0")₫ (@m.OrderCount đơn)">
+                    <div class="bar-fill" style="height:@Math.Max(4, pct)%; background:linear-gradient(180deg, #10b981, #047857);"></div>
+                    <span class="bar-label">@m.Label</span>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:20px;">
+    <div class="card">
+        <h3 style="margin-top:0;">📊 Đơn hàng theo trạng thái</h3>
+        <table class="table">
+            <thead>
+                <tr><th>Trạng thái</th><th>Số đơn</th><th>Giá trị</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var st in Model.OrdersByStatus)
+                {
+                    <tr>
+                        <td><span class="badge @(((OrderStatus)st.Status).ToBadgeClass())">@st.StatusName</span></td>
+                        <td><strong>@st.Count</strong></td>
+                        <td>@st.TotalAmount.ToString("N0")₫</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">🔥 Sản phẩm bán chạy</h3>
+        <table class="table">
+            <thead><tr><th>Sản phẩm</th><th>Mã hàng</th><th>Đã bán</th><th>Doanh thu</th></tr></thead>
+            <tbody>
+                @foreach (var p in Model.TopProducts)
+                {
+                    <tr>
+                        <td><strong>@p.ProductName</strong></td>
+                        <td><code>@p.Sku</code></td>
+                        <td>@p.QuantitySold</td>
+                        <td>@p.TotalRevenue.ToString("N0")₫</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:20px;">
+    <div class="card">
+        <h3 style="margin-top:0;">🎟 Hiệu quả mã giảm giá</h3>
+        <table class="table">
+            <thead><tr><th>Mã</th><th>Lượt dùng</th><th>Tổng giảm</th><th>Doanh thu tạo ra</th></tr></thead>
+            <tbody>
+                @foreach (var v in Model.VoucherPerformance)
+                {
+                    <tr>
+                        <td><strong>@v.Code</strong></td>
+                        <td>@v.CurrentUses / @(v.MaxTotalUses?.ToString() ?? "∞")</td>
+                        <td>@v.TotalDiscountGiven.ToString("N0")₫</td>
+                        <td>@v.RevenueGenerated.ToString("N0")₫</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">⚠ Cảnh báo tồn kho dưới ngưỡng tối thiểu</h3>
+        @if (Model.LowStockItems.Count == 0)
+        {
+            <p class="text-muted">Tất cả mặt hàng đều đạt mức tồn kho an toàn.</p>
+        }
+        else
+        {
+            <table class="table">
+                <thead><tr><th>Mã hàng</th><th>Sản phẩm</th><th>Khả dụng</th><th>Ngưỡng</th></tr></thead>
+                <tbody>
+                    @foreach (var item in Model.LowStockItems)
+                    {
+                        <tr>
+                            <td><code>@item.Sku</code></td>
+                            <td>@item.ProductName</td>
+                            <td><span class="badge badge-danger">@item.QuantityAvailable</span></td>
+                            <td>@item.MinStockThreshold</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="margin:0;">🛡 Nhật ký hoạt động gần đây</h3>
+        @if (User.IsInRole(RoleNames.Admin))
+        {
+            <a class="btn btn-outline btn-sm" asp-controller="AdminUsers" asp-action="AuditLogs">Xem toàn bộ →</a>
+        }
+    </div>
+    <table class="table">
+        <thead><tr><th>Thời gian</th><th>Thao tác</th><th>Đối tượng</th><th>Người thực hiện</th></tr></thead>
+        <tbody>
+            @foreach (var log in Model.RecentAuditLogs.Take(10))
+            {
+                <tr>
+                    <td style="font-size:0.8rem;">@log.CreatedAt.ToLocalTime().ToString("dd/MM HH:mm")</td>
+                    <td><span class="badge badge-dark">@DomainDisplayExtensions.FormatAuditAction(log.Action)</span></td>
+                    <td style="font-size:0.82rem;">@log.EntityName</td>
+                    <td style="font-size:0.82rem;">@(log.User?.FullName ?? "Hệ thống")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

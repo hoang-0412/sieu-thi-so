@@ -1,0 +1,178 @@
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "Tài khoản & Địa chỉ";
+}
+
+<h1 style="margin-top:0;">👤 Tài khoản của tôi</h1>
+
+<div class="grid-2" style="align-items:start;">
+    <div class="card">
+        <h3 style="margin-top:0;">Thông tin cá nhân</h3>
+        <div class="summary-line"><span>Email:</span><strong>@Model.Email</strong></div>
+        <div class="summary-line">
+            <span>Trạng thái email:</span>
+            <span style="display:flex; gap:8px; align-items:center;">
+                @if (Model.IsEmailConfirmed)
+                {
+                    <span class="badge badge-success">Đã xác thực</span>
+                }
+                else
+                {
+                    <span class="badge badge-warning">Chưa xác thực</span>
+                    <form asp-controller="Account" asp-action="ResendConfirmEmail" method="post" style="display:inline;">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm btn-outline">Gửi xác thực</button>
+                    </form>
+                }
+            </span>
+        </div>
+        <div class="summary-line">
+            <span>Vai trò:</span>
+            <span>
+                @foreach (var r in Model.Roles)
+                {
+                    <span class="badge badge-primary">@RoleNames.ToVietnamese(r)</span>
+                }
+            </span>
+        </div>
+
+        <form asp-controller="Account" asp-action="UpdateProfile" method="post" style="margin-top:14px;">
+            @Html.AntiForgeryToken()
+            <div class="form-group">
+                <label>Họ và tên</label>
+                <input name="FullName" value="@Model.FullName" class="form-control" required />
+            </div>
+            <div class="form-group">
+                <label>Số điện thoại</label>
+                <input name="PhoneNumber" value="@Model.PhoneNumber" class="form-control" />
+            </div>
+            <button type="submit" class="btn btn-primary">Lưu thông tin</button>
+        </form>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
+        <h3>Đổi mật khẩu</h3>
+        <form asp-controller="Account" asp-action="ChangePassword" method="post">
+            @Html.AntiForgeryToken()
+            <div class="form-group">
+                <label>Mật khẩu hiện tại</label>
+                <input type="password" name="CurrentPassword" class="form-control" required />
+            </div>
+            <div class="form-group">
+                <label>Mật khẩu mới</label>
+                <input type="password" name="NewPassword" class="form-control" required minlength="6" />
+            </div>
+            <div class="form-group">
+                <label>Xác nhận mật khẩu mới</label>
+                <input type="password" name="ConfirmPassword" class="form-control" required minlength="6" />
+            </div>
+            <button type="submit" class="btn btn-outline">Đổi mật khẩu</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">📍 Sổ địa chỉ giao hàng</h3>
+        @if (Model.Addresses.Count == 0)
+        {
+            <p class="text-muted">Chưa có địa chỉ giao hàng nào.</p>
+        }
+        else
+        {
+            @foreach (var addr in Model.Addresses)
+            {
+                <div style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <strong>@addr.RecipientName • @addr.PhoneNumber</strong>
+                        @if (addr.IsDefault)
+                        {
+                            <span class="badge badge-success">Mặc định</span>
+                        }
+                    </div>
+                    <div class="text-muted" style="font-size:0.88rem; margin:4px 0 8px;">
+                        @addr.StreetAddress, @addr.Ward, @addr.District, @addr.Province
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-outline btn-sm"
+                                onclick="editAddress('@addr.Id', '@Html.Raw(addr.RecipientName.Replace("'", "\\'"))', '@addr.PhoneNumber', '@Html.Raw(addr.Province.Replace("'", "\\'"))', '@Html.Raw(addr.District.Replace("'", "\\'"))', '@Html.Raw(addr.Ward.Replace("'", "\\'"))', '@Html.Raw(addr.StreetAddress.Replace("'", "\\'"))', @addr.IsDefault.ToString().ToLower())">
+                            Sửa
+                        </button>
+                        @if (!addr.IsDefault)
+                        {
+                            <form asp-controller="Account" asp-action="SetDefaultAddress" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="addressId" value="@addr.Id" />
+                                <button type="submit" class="btn btn-outline btn-sm">Đặt mặc định</button>
+                            </form>
+                        }
+                        <form asp-controller="Account" asp-action="DeleteAddress" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="addressId" value="@addr.Id" />
+                            <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+                        </form>
+                    </div>
+                </div>
+            }
+        }
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
+        <h4 id="addr-form-title">Thêm địa chỉ mới</h4>
+        <form asp-controller="Account" asp-action="SaveAddress" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="Id" id="addr-id" />
+            <div class="grid-2">
+                <div class="form-group">
+                    <label>Người nhận</label>
+                    <input name="RecipientName" id="addr-recipient" class="form-control" required />
+                </div>
+                <div class="form-group">
+                    <label>Số điện thoại</label>
+                    <input name="PhoneNumber" id="addr-phone" class="form-control" required />
+                </div>
+            </div>
+            <div class="grid-3">
+                <div class="form-group"><label>Tỉnh/TP</label><input name="Province" id="addr-province" class="form-control" required value="TP. Hồ Chí Minh" /></div>
+                <div class="form-group"><label>Quận/Huyện</label><input name="District" id="addr-district" class="form-control" required /></div>
+                <div class="form-group"><label>Phường/Xã</label><input name="Ward" id="addr-ward" class="form-control" required /></div>
+            </div>
+            <div class="form-group">
+                <label>Địa chỉ đường/số nhà</label>
+                <input name="StreetAddress" id="addr-street" class="form-control" required />
+            </div>
+            <div class="form-group">
+                <label><input type="checkbox" name="IsDefault" id="addr-default" value="true" /> Đặt làm địa chỉ mặc định</label>
+            </div>
+            <div style="display:flex; gap:8px;">
+                <button type="submit" class="btn btn-primary">Lưu địa chỉ</button>
+                <button type="button" id="addr-cancel-btn" class="btn btn-outline" style="display:none;" onclick="resetAddressForm()">Hủy chỉnh sửa</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function editAddress(id, name, phone, prov, dist, ward, street, isDef) {
+    document.getElementById('addr-id').value = id;
+    document.getElementById('addr-recipient').value = name;
+    document.getElementById('addr-phone').value = phone;
+    document.getElementById('addr-province').value = prov;
+    document.getElementById('addr-district').value = dist;
+    document.getElementById('addr-ward').value = ward;
+    document.getElementById('addr-street').value = street;
+    document.getElementById('addr-default').checked = isDef;
+    document.getElementById('addr-form-title').textContent = 'Cập nhật địa chỉ giao hàng';
+    document.getElementById('addr-cancel-btn').style.display = 'inline-flex';
+}
+function resetAddressForm() {
+    document.getElementById('addr-id').value = '';
+    document.getElementById('addr-recipient').value = '';
+    document.getElementById('addr-phone').value = '';
+    document.getElementById('addr-province').value = 'TP. Hồ Chí Minh';
+    document.getElementById('addr-district').value = '';
+    document.getElementById('addr-ward').value = '';
+    document.getElementById('addr-street').value = '';
+    document.getElementById('addr-default').checked = false;
+    document.getElementById('addr-form-title').textContent = 'Thêm địa chỉ mới';
+    document.getElementById('addr-cancel-btn').style.display = 'none';
+}
+</script>
+}

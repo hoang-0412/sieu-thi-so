@@ -1,0 +1,87 @@
+@model List<Voucher>
+@{
+    ViewData["Title"] = "Quản lý khuyến mãi & Voucher";
+}
+
+<partial name="_AdminNav" />
+
+<div class="checkout-grid">
+    <div class="card table-wrap">
+        <h2 style="margin-top:0;">🎟 Danh sách mã giảm giá</h2>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Mã</th>
+                    <th>Loại / Giá trị</th>
+                    <th>Đơn tối thiểu</th>
+                    <th>Lượt dùng</th>
+                    <th>Hiệu lực</th>
+                    <th>Trạng thái</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var v in Model)
+                {
+                    <tr>
+                        <td><strong>@v.Code</strong></td>
+                        <td>
+                            <div>@(((VoucherDiscountType)v.DiscountType).ToVietnamese())</div>
+                            <strong>@v.DiscountValue.ToString("N0")</strong>
+                            @if (v.MaxDiscountAmount.HasValue)
+                            {
+                                <span class="text-muted">(Tối đa @v.MaxDiscountAmount.Value.ToString("N0")₫)</span>
+                            }
+                        </td>
+                        <td>@v.MinOrderValue.ToString("N0")₫</td>
+                        <td>@v.CurrentUses / @(v.MaxTotalUses?.ToString() ?? "∞") (@v.MaxUsesPerUser/khách)</td>
+                        <td style="font-size:0.8rem;">@v.StartDate.ToLocalTime().ToString("dd/MM/yyyy") → @v.EndDate.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                        <td><span class="badge @(v.IsActive ? "badge-success" : "badge-secondary")">@(v.IsActive ? "Đang bật" : "Đã tắt")</span></td>
+                        <td style="display:flex; gap:6px;">
+                            <a class="btn btn-outline btn-sm" asp-controller="AdminVouchers" asp-action="Edit" asp-route-id="@v.Id">Sửa / Chi tiết</a>
+                            <form asp-controller="AdminVouchers" asp-action="Toggle" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@v.Id" />
+                                <button type="submit" class="btn btn-outline btn-sm">@(v.IsActive ? "Tắt" : "Bật")</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">+ Tạo mã giảm giá mới</h3>
+        <form asp-controller="AdminVouchers" asp-action="Create" method="post">
+            @Html.AntiForgeryToken()
+            <div class="form-group">
+                <label>Mã giảm giá</label>
+                <input name="Code" class="form-control" required placeholder="VD: SUMMER20" />
+            </div>
+            <div class="form-group">
+                <label>Loại khuyến mãi</label>
+                <select name="DiscountType" class="form-control">
+                    <option value="1">Giảm theo %</option>
+                    <option value="2">Giảm số tiền cố định</option>
+                    <option value="3">Miễn phí vận chuyển</option>
+                </select>
+            </div>
+            <div class="grid-2">
+                <div class="form-group"><label>Giá trị giảm</label><input name="DiscountValue" type="number" class="form-control" value="10" required /></div>
+                <div class="form-group"><label>Giảm tối đa (₫)</label><input name="MaxDiscountAmount" type="number" class="form-control" /></div>
+            </div>
+            <div class="grid-2">
+                <div class="form-group"><label>Đơn tối thiểu (₫)</label><input name="MinOrderValue" type="number" class="form-control" value="500000" /></div>
+                <div class="form-group"><label>Tổng lượt tối đa</label><input name="MaxTotalUses" type="number" class="form-control" value="100" /></div>
+            </div>
+            <div class="grid-2">
+                <div class="form-group"><label>Ngày bắt đầu</label><input name="StartDate" type="date" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" required /></div>
+                <div class="form-group"><label>Ngày kết thúc</label><input name="EndDate" type="date" class="form-control" value="@DateTime.Today.AddMonths(1).ToString("yyyy-MM-dd")" required /></div>
+            </div>
+            <div class="form-group"><label>Tối đa mỗi khách</label><input name="MaxUsesPerUser" type="number" class="form-control" value="1" min="1" /></div>
+            <input type="hidden" name="IsActive" value="true" />
+            <button type="submit" class="btn btn-primary" style="width:100%;">Tạo mã giảm giá</button>
+        </form>
+    </div>
+</div>

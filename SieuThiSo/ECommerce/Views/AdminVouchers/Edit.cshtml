@@ -1,0 +1,79 @@
+@model AdminVoucherFormViewModel
+@{
+    ViewData["Title"] = "Chỉnh sửa mã giảm giá " + Model.Code;
+    var detail = ViewBag.Detail as VoucherDetailViewModel;
+}
+
+<partial name="_AdminNav" />
+
+<div class="checkout-grid">
+    <div class="card">
+        <h2 style="margin-top:0;">🎟 Chỉnh sửa mã: @Model.Code</h2>
+        <form asp-controller="AdminVouchers" asp-action="Edit" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="Id" />
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label asp-for="Code">Mã giảm giá</label>
+                    <input asp-for="Code" class="form-control" required />
+                </div>
+                <div class="form-group">
+                    <label asp-for="DiscountType">Loại khuyến mãi</label>
+                    <select asp-for="DiscountType" class="form-control">
+                        <option value="1">Giảm theo %</option>
+                        <option value="2">Giảm số tiền cố định</option>
+                        <option value="3">Miễn phí vận chuyển</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="form-group"><label asp-for="DiscountValue">Giá trị giảm</label><input asp-for="DiscountValue" type="number" class="form-control" /></div>
+                <div class="form-group"><label asp-for="MaxDiscountAmount">Giảm tối đa (₫)</label><input asp-for="MaxDiscountAmount" type="number" class="form-control" /></div>
+            </div>
+
+            <div class="grid-3">
+                <div class="form-group"><label asp-for="MinOrderValue">Đơn tối thiểu (₫)</label><input asp-for="MinOrderValue" type="number" class="form-control" /></div>
+                <div class="form-group"><label asp-for="MaxTotalUses">Tổng lượt tối đa</label><input asp-for="MaxTotalUses" type="number" class="form-control" /></div>
+                <div class="form-group"><label asp-for="MaxUsesPerUser">Tối đa mỗi khách</label><input asp-for="MaxUsesPerUser" type="number" class="form-control" min="1" /></div>
+            </div>
+
+            <div class="grid-2">
+                <div class="form-group"><label asp-for="StartDate">Ngày bắt đầu</label><input asp-for="StartDate" type="date" class="form-control" /></div>
+                <div class="form-group"><label asp-for="EndDate">Ngày kết thúc</label><input asp-for="EndDate" type="date" class="form-control" /></div>
+            </div>
+
+            <div class="form-group">
+                <label style="display:flex; gap:6px; align-items:center;"><input asp-for="IsActive" /> Đang kích hoạt</label>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+            <a class="btn btn-outline" asp-controller="AdminVouchers" asp-action="Index">Quay lại</a>
+        </form>
+    </div>
+
+    <div class="card table-wrap">
+        <h3 style="margin-top:0;">Lịch sử sử dụng mã (@(detail?.Usages.Count ?? 0) lượt)</h3>
+        @if (detail is null || detail.Usages.Count == 0)
+        {
+            <p class="text-muted">Chưa có khách hàng nào sử dụng mã này.</p>
+        }
+        else
+        {
+            <table class="table">
+                <thead><tr><th>Khách hàng</th><th>Mã đơn</th><th>Thời gian</th></tr></thead>
+                <tbody>
+                    @foreach (var u in detail.Usages)
+                    {
+                        <tr>
+                            <td><strong>@u.User.FullName</strong><div class="text-muted" style="font-size:0.8rem;">@u.User.Email</div></td>
+                            <td><a asp-controller="AdminOrders" asp-action="Detail" asp-route-orderCode="@u.Order.OrderCode"><strong>@u.Order.OrderCode</strong></a></td>
+                            <td>@u.UsedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>

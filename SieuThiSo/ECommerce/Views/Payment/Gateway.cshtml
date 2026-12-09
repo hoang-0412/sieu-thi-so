@@ -1,0 +1,89 @@
+@model PaymentGatewayViewModel
+@{
+    ViewData["Title"] = "Thanh toán đơn hàng #" + Model.OrderCode;
+    var status = (OrderStatus)Model.OrderStatus;
+}
+
+<div class="card" style="max-width:760px; margin:0 auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <h1 style="margin:0; font-size:1.5rem;">💳 Thanh toán đơn hàng #@Model.OrderCode</h1>
+        <span class="badge @status.ToBadgeClass()">@status.ToVietnamese()</span>
+    </div>
+
+    <div style="background:var(--surface-soft); border:1px solid var(--border); border-radius:12px; padding:16px; margin:18px 0;">
+        <div class="summary-line"><span>Mã đơn hàng:</span><strong>@Model.OrderCode</strong></div>
+        <div class="summary-line"><span>Phương thức thanh toán:</span><strong>@Model.PaymentMethod.ToVietnamese()</strong></div>
+        <div class="summary-line"><span>Số tiền cần thanh toán:</span><strong style="color:#dc2626; font-size:1.2rem;">@Model.TotalAmount.ToString("N0")₫</strong></div>
+        @if (Model.ExpiresAt.HasValue && status == OrderStatus.PendingPayment)
+        {
+            <div class="summary-line">
+                <span>Thời hạn thanh toán:</span>
+                <strong style="color:#d97706;">@Model.ExpiresAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</strong>
+            </div>
+        }
+    </div>
+
+    @if (status == OrderStatus.PendingPayment)
+    {
+        <div class="grid-2" style="margin-bottom:18px;">
+            <form asp-controller="Payment" asp-action="SimulateCallback" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="orderCode" value="@Model.OrderCode" />
+                <input type="hidden" name="paymentMethod" value="@((int)Model.PaymentMethod)" />
+                <input type="hidden" name="idempotencyKey" value="@Model.DefaultIdempotencyKey" />
+                <input type="hidden" name="isSuccess" value="true" />
+                <button type="submit" class="btn btn-success btn-lg" style="width:100%;">
+                    ✅ Xác nhận thanh toán
+                </button>
+            </form>
+
+            <form asp-controller="Payment" asp-action="SimulateCallback" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="orderCode" value="@Model.OrderCode" />
+                <input type="hidden" name="paymentMethod" value="@((int)Model.PaymentMethod)" />
+                <input type="hidden" name="idempotencyKey" value="FAIL-@Model.OrderCode-@DateTime.UtcNow.Ticks" />
+                <input type="hidden" name="isSuccess" value="false" />
+                <button type="submit" class="btn btn-danger btn-lg" style="width:100%;">
+                    ❌ Hủy giao dịch
+                </button>
+            </form>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info">
+            <span>Đơn hàng đang ở trạng thái <strong>@status.ToVietnamese()</strong>.</span>
+        </div>
+    }
+
+    <h3>Lịch sử thanh toán</h3>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Phương thức</th>
+                    <th>Số tiền</th>
+                    <th>Trạng thái</th>
+                    <th>Mã giao dịch</th>
+                    <th>Thời gian</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model.Payments)
+                {
+                    <tr>
+                        <td>@(((PaymentMethodType)p.PaymentMethod).ToVietnamese())</td>
+                        <td>@p.Amount.ToString("N0")₫</td>
+                        <td><span class="badge badge-secondary">@(((PaymentStatus)p.Status).ToVietnamese())</span></td>
+                        <td>@(p.TransactionCode ?? "-")</td>
+                        <td>@((p.PaidAt ?? p.CreatedAt).ToLocalTime().ToString("dd/MM/yyyy HH:mm"))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div style="margin-top:16px;">
+        <a class="btn btn-primary" asp-controller="MyOrders" asp-action="Detail" asp-route-orderCode="@Model.OrderCode">Xem chi tiết đơn hàng →</a>
+    </div>
+</div>

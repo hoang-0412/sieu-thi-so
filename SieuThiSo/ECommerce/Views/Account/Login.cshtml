@@ -1,0 +1,57 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Đăng nhập";
+}
+
+<div class="grid-2" style="max-width:920px; margin:12px auto;">
+    <div class="card">
+        <h1 style="margin-top:0;">Đăng nhập</h1>
+        <form asp-controller="Account" asp-action="Login" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+            <div class="form-group">
+                <label asp-for="Identifier">Email hoặc Số điện thoại</label>
+                <input asp-for="Identifier" id="login-identifier" class="form-control" placeholder="email@example.com" />
+                <span asp-validation-for="Identifier" class="text-danger"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Password">Mật khẩu</label>
+                <input asp-for="Password" id="login-password" class="form-control" />
+                <span asp-validation-for="Password" class="text-danger"></span>
+            </div>
+
+            <div class="form-group" style="display:flex; justify-content:space-between; align-items:center;">
+                <label style="display:flex; align-items:center; gap:6px; margin:0;">
+                    <input asp-for="RememberMe" /> Ghi nhớ đăng nhập
+                </label>
+                <a asp-controller="Account" asp-action="ForgotPassword" style="color:var(--primary); font-size:0.88rem;">Quên mật khẩu?</a>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Đăng nhập</button>
+        </form>
+        <p style="margin-top:14px; font-size:0.9rem;">
+            Chưa có tài khoản? <a asp-controller="Account" asp-action="Register" style="color:var(--primary); font-weight:600;">Đăng ký ngay</a>
+        </p>
+    </div>
+
+    <div class="card" style="background:var(--surface-soft); display:flex; flex-direction:column; justify-content:center; gap:14px;">
+        <h3 style="margin-top:0;">✨ Quyền lợi thành viên Siêu Thị Số</h3>
+        <div style="display:flex; flex-direction:column; gap:12px;">
+            <div style="padding:12px 14px; background:#fff; border:1px solid var(--border); border-radius:10px;">
+                <strong>📦 Theo dõi đơn hàng trực tuyến</strong>
+                <div class="text-muted" style="font-size:0.86rem;">Cập nhật nhanh chóng từng bước xử lý từ lúc đặt hàng đến khi giao tận tay.</div>
+            </div>
+            <div style="padding:12px 14px; background:#fff; border:1px solid var(--border); border-radius:10px;">
+                <strong>📍 Sổ địa chỉ giao hàng tiện lợi</strong>
+                <div class="text-muted" style="font-size:0.86rem;">Lưu sẵn nhiều địa chỉ nhà riêng, văn phòng để thanh toán chỉ trong vài giây.</div>
+            </div>
+            <div style="padding:12px 14px; background:#fff; border:1px solid var(--border); border-radius:10px;">
+                <strong>🎟 Ưu đãi &amp; Mã giảm giá độc quyền</strong>
+                <div class="text-muted" style="font-size:0.86rem;">Nhận voucher giảm giá, miễn phí vận chuyển và chính sách đổi trả trong 7 ngày.</div>
+            </div>
+        </div>
+    </div>
+</div>

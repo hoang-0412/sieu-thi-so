@@ -1,0 +1,23 @@
+@{
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+}
+<nav class="admin-nav">
+    <a class="@(ctrl == "AdminDashboard" ? "active" : "")" asp-controller="AdminDashboard" asp-action="Index">📊 Báo cáo &amp; Tổng quan</a>
+    @if (User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Sales))
+    {
+        <a class="@(ctrl == "AdminOrders" ? "active" : "")" asp-controller="AdminOrders" asp-action="Index">📦 Quản lý đơn hàng</a>
+    }
+    @if (User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Warehouse))
+    {
+        <a class="@(ctrl == "AdminInventory" ? "active" : "")" asp-controller="AdminInventory" asp-action="Index">🏭 Quản lý kho</a>
+    }
+    @if (User.IsInRole(RoleNames.Admin))
+    {
+        <a class="@(ctrl == "AdminCatalogMeta" ? "active" : "")" asp-controller="AdminCatalogMeta" asp-action="Index">🗂 Danh mục &amp; Thương hiệu</a>
+        <a class="@(ctrl == "AdminProducts" ? "active" : "")" asp-controller="AdminProducts" asp-action="Index">📱 Sản phẩm &amp; Giá</a>
+        <a class="@(ctrl == "AdminVouchers" ? "active" : "")" asp-controller="AdminVouchers" asp-action="Index">🎟 Khuyến mãi</a>
+        <a class="@(ctrl == "AdminUsers" && action != "AuditLogs" ? "active" : "")" asp-controller="AdminUsers" asp-action="Index">👥 Người dùng &amp; Phân quyền</a>
+        <a class="@(ctrl == "AdminUsers" && action == "AuditLogs" ? "active" : "")" asp-controller="AdminUsers" asp-action="AuditLogs">🛡 Nhật ký hoạt động</a>
+    }
+</nav>

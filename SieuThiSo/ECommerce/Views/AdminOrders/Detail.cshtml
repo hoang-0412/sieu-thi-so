@@ -1,0 +1,186 @@
+@model OrderDetailViewModel
+@{
+    var o = Model.Order;
+    var status = (OrderStatus)o.Status;
+    ViewData["Title"] = "Xử lý đơn " + o.OrderCode;
+}
+
+<partial name="_AdminNav" />
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+    <div>
+        <h1 style="margin:0;">Xử lý đơn #@o.OrderCode</h1>
+        <span class="text-muted">Khách: @o.User.FullName (@o.User.Email) • Ngày đặt: @o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+    </div>
+    <span class="badge @status.ToBadgeClass()" style="font-size:0.95rem; padding:6px 14px;">@status.ToVietnamese()</span>
+</div>
+
+<div class="checkout-grid">
+    <div style="display:flex; flex-direction:column; gap:20px;">
+        <div class="card">
+            <h3 style="margin-top:0;">Sản phẩm & Giá chốt</h3>
+            <table class="table">
+                <thead><tr><th>Sản phẩm</th><th>SKU</th><th>Đơn giá</th><th>SL</th><th>Thành tiền</th></tr></thead>
+                <tbody>
+                    @foreach (var i in o.OrderItems)
+                    {
+                        <tr>
+                            <td>@i.ProductName <span class="text-muted">(@i.VariantInfo)</span></td>
+                            <td><code>@i.Sku</code></td>
+                            <td>@i.UnitPrice.ToString("N0")₫</td>
+                            <td>@i.Quantity</td>
+                            <td><strong>@((i.UnitPrice * i.Quantity).ToString("N0"))₫</strong></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div style="margin-top:12px; text-align:right;">
+                <div>Tạm tính: @o.SubTotal.ToString("N0")₫ | Phí ship: @o.ShippingFee.ToString("N0")₫ | Giảm: -@o.DiscountAmount.ToString("N0")₫</div>
+                <strong style="font-size:1.15rem; color:#dc2626;">Tổng cộng: @o.TotalAmount.ToString("N0")₫</strong>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 style="margin-top:0;">Lịch sử xử lý đơn hàng</h3>
+            <ul class="timeline">
+                @foreach (var h in o.OrderStatusHistories.OrderByDescending(x => x.ChangedAt))
+                {
+                    <li>
+                        <strong>@(((OrderStatus)h.ToStatus).ToVietnamese())</strong>
+                        <span class="text-muted" style="font-size:0.82rem;">• @h.ChangedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss") • @(h.ChangedByUser?.FullName ?? "Hệ thống")</span>
+                        <div class="text-muted">@h.Reason</div>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:16px;">
+        <div class="card">
+            <h3 style="margin-top:0;">Thao tác nghiệp vụ</h3>
+            <p><strong>Người nhận:</strong> @o.ShippingRecipientName - @o.ShippingPhone</p>
+            <p><strong>Địa chỉ:</strong> @o.ShippingFullAddress</p>
+
+            @if (status == OrderStatus.PendingPayment)
+            {
+                <form asp-controller="AdminOrders" asp-action="ConfirmPayment" method="post" style="margin-bottom:12px;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                    <input type="hidden" name="paymentMethod" value="@o.PaymentMethod" />
+                    <div class="form-group">
+                        <label>Xác nhận đã nhận thanh toán (@(((PaymentMethodType)o.PaymentMethod).ToVietnamese()))</label>
+                        <input name="transactionCode" class="form-control" placeholder="Mã giao dịch ngân hàng / ví (tùy chọn)" />
+                    </div>
+                    <button type="submit" class="btn btn-success" style="width:100%;">💳 Xác nhận đã thanh toán</button>
+                </form>
+            }
+
+            @if (status == OrderStatus.PendingConfirmation)
+            {
+                <form asp-controller="AdminOrders" asp-action="Confirm" method="post" style="margin-bottom:12px;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                    @if (o.RequiresCallConfirm)
+                    {
+                        <div class="alert alert-warning">
+                            <label style="display:flex; gap:8px; align-items:center; margin:0;">
+                                <input type="checkbox" name="callConfirmed" value="true" required />
+                                <span>Xác nhận đã gọi điện trao đổi với khách hàng (đơn COD trên 5.000.000₫)</span>
+                            </label>
+                        </div>
+                    }
+                    <input name="reason" class="form-control" style="margin-bottom:8px;" placeholder="Ghi chú xác nhận..." />
+                    <button type="submit" class="btn btn-primary" style="width:100%;">✔ Xác nhận đơn hàng</button>
+                </form>
+            }
+
+            @if (status == OrderStatus.Confirmed)
+            {
+                <form asp-controller="AdminOrders" asp-action="Pack" method="post" style="margin-bottom:12px;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                    <button type="submit" class="btn btn-primary" style="width:100%;">📦 Bắt đầu đóng gói</button>
+                </form>
+            }
+
+            @if (status == OrderStatus.Packing)
+            {
+                <form asp-controller="AdminOrders" asp-action="HandOver" method="post" style="margin-bottom:12px;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                    <div class="form-group">
+                        <label>Đơn vị vận chuyển</label>
+                        <input name="carrierName" class="form-control" value="Giao Hàng Nhanh" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Mã vận đơn</label>
+                        <input name="trackingNumber" class="form-control" value="GHN-@o.OrderCode" required />
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width:100%;">🚚 Bàn giao vận chuyển (Tự động xuất kho)</button>
+                </form>
+            }
+
+            @if (status == OrderStatus.Shipping)
+            {
+                <form asp-controller="AdminOrders" asp-action="UpdateTracking" method="post" style="margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                    <div class="grid-2">
+                        <input name="carrierName" class="form-control" value="@(o.Shipments.FirstOrDefault()?.CarrierName ?? "Giao Hàng Nhanh")" placeholder="Đơn vị vận chuyển" />
+                        <input name="trackingNumber" class="form-control" value="@(o.Shipments.FirstOrDefault()?.TrackingNumber ?? "")" placeholder="Mã vận đơn" />
+                    </div>
+                    <button type="submit" class="btn btn-outline btn-sm" style="margin-top:8px; width:100%;">Cập nhật mã vận đơn</button>
+                </form>
+                <form asp-controller="AdminOrders" asp-action="MarkDelivered" method="post" style="margin-bottom:10px;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                    <button type="submit" class="btn btn-success" style="width:100%;">✅ Giao thành công</button>
+                </form>
+                <form asp-controller="AdminOrders" asp-action="MarkFailed" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                    <input name="reason" class="form-control" style="margin-bottom:8px;" placeholder="Lý do giao thất bại..." required />
+                    <button type="submit" class="btn btn-danger" style="width:100%;">❌ Giao thất bại (Hoàn kho & hoàn tiền)</button>
+                </form>
+            }
+
+            @if (status is OrderStatus.PendingPayment or OrderStatus.PendingConfirmation or OrderStatus.Confirmed)
+            {
+                <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
+                <form asp-controller="AdminOrders" asp-action="Cancel" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                    <div class="form-group">
+                        <label>Hủy đơn hàng</label>
+                        <input name="reason" class="form-control" placeholder="Lý do hủy..." required />
+                    </div>
+                    <button type="submit" class="btn btn-danger" style="width:100%;">Hủy đơn hàng</button>
+                </form>
+            }
+
+            @if (status == OrderStatus.Delivered)
+            {
+                <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
+                <h4>Xử lý yêu cầu đổi trả</h4>
+                @if (Model.HasPendingReturnRequest)
+                {
+                    <div class="alert alert-warning">Khách hàng đã gửi yêu cầu đổi trả cho đơn này.</div>
+                }
+                <form asp-controller="AdminOrders" asp-action="ProcessReturn" method="post" style="margin-bottom:8px;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                    <input type="hidden" name="approve" value="true" />
+                    <input name="reason" class="form-control" style="margin-bottom:8px;" placeholder="Ghi chú duyệt hoàn trả..." required />
+                    <button type="submit" class="btn btn-accent" style="width:100%;">✔ Duyệt đổi trả (Cộng kho & Hoàn tiền)</button>
+                </form>
+                <form asp-controller="AdminOrders" asp-action="ProcessReturn" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderCode" value="@o.OrderCode" />
+                    <input type="hidden" name="approve" value="false" />
+                    <input name="reason" class="form-control" style="margin-bottom:8px;" placeholder="Lý do từ chối đổi trả..." required />
+                    <button type="submit" class="btn btn-outline" style="width:100%;">Từ chối đổi trả</button>
+                </form>
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,78 @@
+@model List<OrderSummaryViewModel>
+@{
+    ViewData["Title"] = "Quản lý đơn hàng";
+    byte? statusFilter = ViewBag.StatusFilter;
+    string? q = ViewBag.Query;
+}
+
+<partial name="_AdminNav" />
+
+<div class="card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <form method="get" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <input name="q" value="@q" class="form-control" style="width:240px;" placeholder="Mã đơn, SĐT, tên khách..." />
+        <select name="status" class="form-control" style="width:200px;">
+            <option value="">-- Tất cả trạng thái --</option>
+            @foreach (var st in Enum.GetValues<OrderStatus>())
+            {
+                <option value="@((byte)st)" selected="@(statusFilter == (byte)st)">@st.ToVietnamese()</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-primary">Lọc đơn</button>
+    </form>
+
+    <form asp-controller="AdminOrders" asp-action="RunExpiredCleanup" method="post">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn-outline">⏱ Cập nhật đơn quá hạn thanh toán</button>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Mã đơn</th>
+                <th>Khách hàng</th>
+                <th>Thanh toán</th>
+                <th>Tổng tiền</th>
+                <th>Ngày đặt</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var o in Model)
+            {
+                var st = (OrderStatus)o.Status;
+                <tr>
+                    <td>
+                        <strong>@o.OrderCode</strong>
+                        @if (o.RequiresCallConfirm && st == OrderStatus.PendingConfirmation)
+                        {
+                            <div><span class="badge badge-warning">📞 Cần gọi xác nhận</span></div>
+                        }
+                    </td>
+                    <td>
+                        <div>@o.CustomerName</div>
+                        <div class="text-muted" style="font-size:0.8rem;">@o.ShippingPhone • @o.CustomerEmail</div>
+                    </td>
+                    <td>
+                        <div>@(((PaymentMethodType)o.PaymentMethod).ToVietnamese())</div>
+                        <span class="badge @(o.IsPaid ? "badge-success" : "badge-secondary")">@(o.IsPaid ? "Đã thanh toán" : "Chưa thanh toán")</span>
+                    </td>
+                    <td><strong>@o.TotalAmount.ToString("N0")₫</strong></td>
+                    <td>@o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>
+                        <span class="badge @st.ToBadgeClass()">@st.ToVietnamese()</span>
+                        @if (o.HasPendingReturnRequest)
+                        {
+                            <div><span class="badge badge-danger">Có yêu cầu đổi trả</span></div>
+                        }
+                    </td>
+                    <td>
+                        <a class="btn btn-primary btn-sm" asp-controller="AdminOrders" asp-action="Detail" asp-route-orderCode="@o.OrderCode">Xử lý</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

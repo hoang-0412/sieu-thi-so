@@ -1,0 +1,178 @@
+@model CheckoutViewModel
+@{
+    ViewData["Title"] = "Đặt hàng & Thanh toán";
+}
+
+<h1 style="margin-top:0;">🧾 Đặt hàng & Thanh toán</h1>
+
+<form id="checkout-form" asp-controller="Checkout" asp-action="PlaceOrder" method="post">
+    @Html.AntiForgeryToken()
+    <div class="checkout-grid">
+        <div class="card">
+            <h3 style="margin-top:0;">1. Địa chỉ giao hàng</h3>
+
+            @if (Model.SavedAddresses.Count > 0)
+            {
+                <div class="form-group">
+                    <label for="SavedAddressSelect">Chọn nhanh địa chỉ đã lưu</label>
+                    <select id="SavedAddressSelect" class="form-control">
+                        <option value="">-- Nhập địa chỉ mới bên dưới --</option>
+                        @foreach (var addr in Model.SavedAddresses)
+                        {
+                            <option value="@addr.Id"
+                                    selected="@(Model.SelectedAddressId == addr.Id)"
+                                    data-recipient="@addr.RecipientName"
+                                    data-phone="@addr.PhoneNumber"
+                                    data-province="@addr.Province"
+                                    data-district="@addr.District"
+                                    data-ward="@addr.Ward"
+                                    data-street="@addr.StreetAddress">
+                                @addr.RecipientName (@addr.PhoneNumber) - @addr.StreetAddress, @addr.District, @addr.Province @(addr.IsDefault ? "[Mặc định]" : "")
+                            </option>
+                        }
+                    </select>
+                </div>
+            }
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label asp-for="RecipientName">Họ tên người nhận</label>
+                    <input asp-for="RecipientName" class="form-control" />
+                    <span asp-validation-for="RecipientName" class="text-danger"></span>
+                </div>
+                <div class="form-group">
+                    <label asp-for="PhoneNumber">Số điện thoại</label>
+                    <input asp-for="PhoneNumber" class="form-control" />
+                    <span asp-validation-for="PhoneNumber" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="grid-3">
+                <div class="form-group">
+                    <label asp-for="Province">Tỉnh / Thành phố</label>
+                    <select asp-for="Province" class="form-control">
+                        <option value="TP. Hồ Chí Minh">TP. Hồ Chí Minh (Nội thành)</option>
+                        <option value="Hà Nội">Hà Nội (Nội thành)</option>
+                        <option value="Đà Nẵng">Đà Nẵng</option>
+                        <option value="Hải Phòng">Hải Phòng</option>
+                        <option value="Cần Thơ">Cần Thơ</option>
+                        <option value="Bình Dương">Bình Dương</option>
+                        <option value="Đồng Nai">Đồng Nai</option>
+                        <option value="Khánh Hòa">Khánh Hòa (Liên tỉnh)</option>
+                        <option value="Nghệ An">Nghệ An (Liên tỉnh)</option>
+                    </select>
+                    <span asp-validation-for="Province" class="text-danger"></span>
+                </div>
+                <div class="form-group">
+                    <label asp-for="District">Quận / Huyện</label>
+                    <input asp-for="District" class="form-control" />
+                    <span asp-validation-for="District" class="text-danger"></span>
+                </div>
+                <div class="form-group">
+                    <label asp-for="Ward">Phường / Xã</label>
+                    <input asp-for="Ward" class="form-control" />
+                    <span asp-validation-for="Ward" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="StreetAddress">Số nhà, tên đường</label>
+                <input asp-for="StreetAddress" class="form-control" />
+                <span asp-validation-for="StreetAddress" class="text-danger"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Note">Ghi chú đơn hàng</label>
+                <input asp-for="Note" class="form-control" placeholder="Ví dụ: Giao giờ hành chính..." />
+            </div>
+
+            <div class="form-group">
+                <label style="display:flex; align-items:center; gap:6px; font-weight:500;">
+                    <input asp-for="SaveNewAddress" /> Lưu địa chỉ này vào sổ địa chỉ của tôi
+                </label>
+            </div>
+
+            <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
+
+            <h3>2. Phương thức thanh toán</h3>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <label class="variant-option">
+                    <span><input type="radio" asp-for="PaymentMethod" value="1" /> <strong>Thanh toán khi nhận hàng (COD)</strong></span>
+                    <span class="text-muted">Thanh toán bằng tiền mặt khi nhận hàng</span>
+                </label>
+                <label class="variant-option">
+                    <span><input type="radio" asp-for="PaymentMethod" value="2" /> <strong>Chuyển khoản ngân hàng</strong></span>
+                    <span class="text-muted">Chuyển khoản nhanh qua ngân hàng</span>
+                </label>
+                <label class="variant-option">
+                    <span><input type="radio" asp-for="PaymentMethod" value="3" /> <strong>Cổng thanh toán VNPay</strong></span>
+                    <span class="badge badge-info">Thanh toán online</span>
+                </label>
+                <label class="variant-option">
+                    <span><input type="radio" asp-for="PaymentMethod" value="4" /> <strong>Ví điện tử MoMo</strong></span>
+                    <span class="badge badge-purple">Ví điện tử</span>
+                </label>
+            </div>
+
+            <div id="cod-call-notice" class="alert alert-warning" style="margin-top:14px; display:@(Model.PaymentMethod == PaymentMethodType.COD && Model.EstimatedTotal > 5000000m ? "block" : "none");">
+                📞 <strong>Lưu ý:</strong> Với đơn hàng thanh toán khi nhận hàng (COD) trên 5.000.000₫, nhân viên sẽ liên hệ xác nhận trước khi giao.
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 style="margin-top:0;">3. Đơn hàng & Khuyến mãi</h3>
+            @foreach (var item in Model.Cart.Items)
+            {
+                <div class="summary-line" style="border-bottom:1px solid #f1f5f9; padding-bottom:8px;">
+                    <div>
+                        <strong>@item.ProductName</strong>
+                        <div class="text-muted" style="font-size:0.8rem;">@item.VariantInfo × @item.Quantity</div>
+                    </div>
+                    <strong>@item.LineTotal.ToString("N0")₫</strong>
+                </div>
+            }
+
+            <div class="form-group" style="margin-top:14px;">
+                <label asp-for="VoucherCode">Mã giảm giá</label>
+                <div style="display:flex; gap:8px;">
+                    <input asp-for="VoucherCode" class="form-control" placeholder="Nhập mã ví dụ WELCOME10" />
+                    <button id="btn-apply-voucher" type="button" class="btn btn-outline">Áp dụng</button>
+                </div>
+                <div id="quote-voucher-msg" class="@(Model.VoucherApplied ? "text-muted" : "text-danger")" style="font-size:0.83rem; margin-top:4px;">@Model.VoucherMessage</div>
+                @if (Model.AvailableVouchers.Count > 0)
+                {
+                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+                        @foreach (var v in Model.AvailableVouchers)
+                        {
+                            <button type="button" class="btn btn-outline btn-sm"
+                                    onclick="document.getElementById('VoucherCode').value='@v.Code'; document.getElementById('btn-apply-voucher').click();">
+                                @v.Code
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="summary-line">
+                <span>Tạm tính (@Model.Cart.TotalQuantity sp)</span>
+                <strong>@Model.Cart.SubTotal.ToString("N0")₫</strong>
+            </div>
+            <div class="summary-line">
+                <span>Phí vận chuyển <span id="quote-region" class="text-muted"></span></span>
+                <strong id="quote-shipping">@Model.EstimatedShippingFee.ToString("N0")₫</strong>
+            </div>
+            <div class="summary-line">
+                <span>Giảm giá voucher</span>
+                <strong id="quote-discount" style="color:var(--success);">-@Model.EstimatedDiscount.ToString("N0")₫</strong>
+            </div>
+            <div class="summary-line summary-total">
+                <span>Tổng thanh toán</span>
+                <span id="quote-total">@Model.EstimatedTotal.ToString("N0")₫</span>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:14px;">
+                Xác nhận đặt hàng
+            </button>
+        </div>
+    </div>
+</form>
