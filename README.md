@@ -1,14 +1,13 @@
 ### ĐẶC TẢ NGHIỆP VỤ
 ### Website bán hàng trực tuyến (.NET 8.0)
-<br>
 
-1. Mục tiêu và phạm vi<br>
+### 1. Mục tiêu và phạm vi
 •	Cho phép khách hàng xem, chọn, đặt mua và thanh toán sản phẩm.<br>
 •	Cho phép quản trị viên quản lý sản phẩm, kho, đơn hàng, khuyến mãi và báo cáo.<br>
 •	MVP: danh mục sản phẩm, giỏ hàng, đặt hàng (COD + chuyển khoản/VNPay), quản lý đơn, quản lý kho cơ bản.<br>
 •	Ngoài MVP: đánh giá sản phẩm, điểm thưởng, đa kho, marketplace nhiều người bán.<br><br>
 
-2. Các tác nhân (Actor)<br>
+### 2. Các tác nhân (Actor)<br>
 | Actor | Mô tả |
 | --- | --- |
 | Khách vãng lai | Xem sản phẩm, tìm kiếm, thêm vào giỏ |
@@ -17,7 +16,7 @@
 | Nhân viên kho | Nhập/xuất kho, kiểm kê |
 | Quản trị viên | Toàn quyền: sản phẩm, giá, khuyến mãi, phân quyền, báo cáo |
 
-3. Các module nghiệp vụ<br>
+### 3. Các module nghiệp vụ<br>
 3.1. Tài khoản và phân quyền<br>
 •	Đăng ký bằng email/số điện thoại, xác thực email.<br>
 •	Đăng nhập, quên mật khẩu, đổi mật khẩu.<br>
@@ -54,7 +53,7 @@
 3.8. Báo cáo<br>
 •	Doanh thu theo ngày/tháng, sản phẩm bán chạy, đơn theo trạng thái, tồn kho, hiệu quả mã giảm giá.<br><br>
 
-4. Quy tắc nghiệp vụ (Business Rules)<br>
+### 4. Quy tắc nghiệp vụ (Business Rules)<br>
 | Mã | Quy tắc |
 | --- | --- |
 | BR-01 | Không cho đặt hàng nếu số lượng vượt tồn kho khả dụng. |
@@ -68,7 +67,7 @@
 | BR-09 | Sản phẩm Ngừng bán không hiển thị và không thêm được vào giỏ; đơn cũ vẫn giữ nguyên dữ liệu. |
 | BR-10 | Mọi thay đổi trạng thái đơn đều ghi lại lịch sử (ai, lúc nào, lý do). |
 
-5. Vòng đời đơn hàng<br>
+### 5. Vòng đời đơn hàng<br>
 | Trạng thái hiện tại | Hành động / điều kiện | Trạng thái tiếp theo |
 | --- | --- | --- |
 | Chờ thanh toán | Thanh toán xong | Chờ xác nhận |
@@ -82,7 +81,7 @@
 | Đang giao hàng | Giao thất bại (hoàn kho) | Giao thất bại |
 | Giao thành công | Đổi trả trong ≤ 7 ngày | Đã hoàn trả |
 
-6. Các thực thể chính (Entity)<br>
+### 6. Các thực thể chính (Entity)<br>
 •	Người dùng: User, Role, Address<br>
 •	Sản phẩm: Category, Product, ProductVariant, ProductImage, Brand<br>
 •	Giỏ hàng: Cart, CartItem<br>
@@ -91,7 +90,7 @@
 •	Kho: InventoryItem, StockMovement, StockReservation<br>
 Quan hệ cốt lõi: Category 1-n Product 1-n ProductVariant; User 1-n Order 1-n OrderItem; Order 1-n Payment; ProductVariant 1-1 InventoryItem.<br><br>
 
-7. Use case chính<br>
+### 7. Use case chính<br>
 | Nhóm | Use case |
 | --- | --- |
 | Khách hàng | RegisterUser, Login, SearchProducts, AddToCart, ApplyVoucher, PlaceOrder, PayOrder, CancelOrder, RequestReturn |
@@ -99,7 +98,7 @@ Quan hệ cốt lõi: Category 1-n Product 1-n ProductVariant; User 1-n Order 1-
 | Kho | CreateStockReceipt, AdjustStock, ListLowStockItems |
 | Admin | CreateProduct, UpdatePrice, CreateVoucher, AssignRole, GetRevenueReport |
 
-8. Yêu cầu phi chức năng<br>
+### 8. Yêu cầu phi chức năng<br>
 •	Hiệu năng: trang danh sách phản hồi dưới 500ms với 100.000 sản phẩm (index + cache).<br>
 •	Đồng thời: chống bán vượt tồn khi nhiều người đặt cùng lúc (optimistic concurrency hoặc transaction + row version).<br>
 •	Bảo mật: mã hóa mật khẩu, JWT, chống brute force, không lưu dữ liệu thẻ.<br>
