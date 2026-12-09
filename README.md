@@ -8,6 +8,10 @@ Website bán hàng trực tuyến (.NET 8.0)<br><br>
 •	Ngoài MVP: đánh giá sản phẩm, điểm thưởng, đa kho, marketplace nhiều người bán.<br><br>
 
 3. Các tác nhân (Actor)<br>
+| Actor | Mô tả |
+| --- | --- |
+| Khách vãng lai | Xem sản phẩm, tìm kiếm, thêm vào giỏ |
+| Khách hàng (đã đăng ký) | Đặt hàng, theo dõi đơn, quản lý địa chỉ, hủy đơn<br> |
 Khách vãng lai: Xem sản phẩm, tìm kiếm, thêm vào giỏ<br>
 Khách hàng (đã đăng ký):	Đặt hàng, theo dõi đơn, quản lý địa chỉ, hủy đơn<br>
 Nhân viên bán hàng: Xử lý đơn, xác nhận thanh toán, liên hệ khách<br>
