@@ -7,18 +7,17 @@ Website bán hàng trực tuyến (.NET 8.0)<br><br>
 •	MVP: danh mục sản phẩm, giỏ hàng, đặt hàng (COD + chuyển khoản/VNPay), quản lý đơn, quản lý kho cơ bản.<br>
 •	Ngoài MVP: đánh giá sản phẩm, điểm thưởng, đa kho, marketplace nhiều người bán.<br><br>
 
-3. Các tác nhân (Actor)<br>
+### 2. Các tác nhân (Actor)
+
 | Actor | Mô tả |
 | --- | --- |
 | Khách vãng lai | Xem sản phẩm, tìm kiếm, thêm vào giỏ |
-| Khách hàng (đã đăng ký) | Đặt hàng, theo dõi đơn, quản lý địa chỉ, hủy đơn<br> |
-Khách vãng lai: Xem sản phẩm, tìm kiếm, thêm vào giỏ<br>
-Khách hàng (đã đăng ký):	Đặt hàng, theo dõi đơn, quản lý địa chỉ, hủy đơn<br>
-Nhân viên bán hàng: Xử lý đơn, xác nhận thanh toán, liên hệ khách<br>
-Nhân viên kho: Nhập/xuất kho, kiểm kê<br>
-Quản trị viên: Toàn quyền (Sản phẩm, giá, khuyến mãi, phân quyền, báo cáo)<br><br>
+| Khách hàng (đã đăng ký) | Đặt hàng, theo dõi đơn, quản lý địa chỉ, hủy đơn |
+| Nhân viên bán hàng | Xử lý đơn, xác nhận thanh toán, liên hệ khách |
+| Nhân viên kho | Nhập/xuất kho, kiểm kê |
+| Quản trị viên | Toàn quyền: sản phẩm, giá, khuyến mãi, phân quyền, báo cáo |
 
-5. Các module nghiệp vụ<br>
+3. Các module nghiệp vụ<br>
 3.1. Tài khoản và phân quyền<br>
 •	Đăng ký bằng email/số điện thoại, xác thực email.<br>
 •	Đăng nhập, quên mật khẩu, đổi mật khẩu.<br>
