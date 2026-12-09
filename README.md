@@ -1,5 +1,6 @@
-ĐẶC TẢ NGHIỆP VỤ<br>
-Website bán hàng trực tuyến (.NET 8.0)<br><br>
+### ĐẶC TẢ NGHIỆP VỤ
+### Website bán hàng trực tuyến (.NET 8.0)
+<br>
 
 1. Mục tiêu và phạm vi<br>
 •	Cho phép khách hàng xem, chọn, đặt mua và thanh toán sản phẩm.<br>
@@ -7,8 +8,7 @@ Website bán hàng trực tuyến (.NET 8.0)<br><br>
 •	MVP: danh mục sản phẩm, giỏ hàng, đặt hàng (COD + chuyển khoản/VNPay), quản lý đơn, quản lý kho cơ bản.<br>
 •	Ngoài MVP: đánh giá sản phẩm, điểm thưởng, đa kho, marketplace nhiều người bán.<br><br>
 
-### 2. Các tác nhân (Actor)
-
+2. Các tác nhân (Actor)<br>
 | Actor | Mô tả |
 | --- | --- |
 | Khách vãng lai | Xem sản phẩm, tìm kiếm, thêm vào giỏ |
@@ -55,29 +55,32 @@ Website bán hàng trực tuyến (.NET 8.0)<br><br>
 •	Doanh thu theo ngày/tháng, sản phẩm bán chạy, đơn theo trạng thái, tồn kho, hiệu quả mã giảm giá.<br><br>
 
 4. Quy tắc nghiệp vụ (Business Rules)<br>
-BR-01: Không cho đặt hàng nếu số lượng vượt tồn kho khả dụng.<br>
-BR-02: Khi tạo đơn, hệ thống giữ hàng (reserve) tồn kho; nếu đơn chưa thanh toán sau 30 phút (thanh toán online) thì tự hủy và trả lại tồn.<br>
-BR-03: Giá trong đơn là giá chốt tại thời điểm đặt, thay đổi giá sau đó không ảnh hưởng đơn cũ.<br>
-BR-04: Mỗi đơn chỉ áp dụng tối đa 1 mã giảm giá; mã không được làm tổng tiền thấp hơn 0.<br>
-BR-05: Đơn COD trên 5.000.000đ cần nhân viên gọi xác nhận trước khi giao.<br>
-BR-06: Khách chỉ được hủy đơn khi trạng thái là Chờ xác nhận hoặc Đã xác nhận.<br>
-BR-07: Chỉ cho đổi trả trong 7 ngày kể từ ngày giao thành công, sản phẩm còn nguyên tình trạng.<br>
-BR-08: Đơn hủy hoặc hoàn trả phải cộng lại tồn kho và hoàn tiền nếu đã thanh toán.<br>
-BR-09: Sản phẩm Ngừng bán không hiển thị và không thêm được vào giỏ; đơn cũ vẫn giữ nguyên dữ liệu.<br>
-BR-10: Mọi thay đổi trạng thái đơn đều ghi lại lịch sử (ai, lúc nào, lý do).<br><br>
+| Mã | Quy tắc |
+| --- | --- |
+| BR-01 | Không cho đặt hàng nếu số lượng vượt tồn kho khả dụng. |
+| BR-02 | Khi tạo đơn, hệ thống giữ hàng (reserve) tồn kho; nếu đơn chưa thanh toán sau 30 phút (thanh toán online) thì tự hủy và trả lại tồn. |
+| BR-03 | Giá trong đơn là giá chốt tại thời điểm đặt, thay đổi giá sau đó không ảnh hưởng đơn cũ. |
+| BR-04 | Mỗi đơn chỉ áp dụng tối đa 1 mã giảm giá; mã không được làm tổng tiền thấp hơn 0. |
+| BR-05 | Đơn COD trên 5.000.000đ cần nhân viên gọi xác nhận trước khi giao. |
+| BR-06 | Khách chỉ được hủy đơn khi trạng thái là Chờ xác nhận hoặc Đã xác nhận. |
+| BR-07 | Chỉ cho đổi trả trong 7 ngày kể từ ngày giao thành công, sản phẩm còn nguyên tình trạng. |
+| BR-08 | Đơn hủy hoặc hoàn trả phải cộng lại tồn kho và hoàn tiền nếu đã thanh toán. |
+| BR-09 | Sản phẩm Ngừng bán không hiển thị và không thêm được vào giỏ; đơn cũ vẫn giữ nguyên dữ liệu. |
+| BR-10 | Mọi thay đổi trạng thái đơn đều ghi lại lịch sử (ai, lúc nào, lý do). |
 
 5. Vòng đời đơn hàng<br>
-Trạng thái hiện tại - Hành động / điều kiện - Trạng thái tiếp theo<br>
-Chờ thanh toán      - Thanh toán xong       - Chờ xác nhận<br>
-Chờ thanh toán	Quá hạn 30 phút	Đã hủy<br>
-Chờ xác nhận	Nhân viên xác nhận	Đã xác nhận<br>
-Chờ xác nhận	Khách/nhân viên hủy	Đã hủy<br>
-Đã xác nhận	Bắt đầu đóng gói	Đang đóng gói<br>
-Đã xác nhận	Khách/nhân viên hủy	Đã hủy<br>
-Đang đóng gói	Bàn giao vận chuyển	Đang giao hàng<br>
-Đang giao hàng	Giao thành công	Giao thành công<br>
-Đang giao hàng	Giao thất bại (hoàn kho)	Giao thất bại<br>
-Giao thành công	Đổi trả trong ≤ 7 ngày	Đã hoàn trả<br><br>
+| Trạng thái hiện tại | Hành động / điều kiện | Trạng thái tiếp theo |
+| --- | --- | --- |
+| Chờ thanh toán | Thanh toán xong | Chờ xác nhận |
+| Chờ thanh toán | Quá hạn 30 phút | Đã hủy |
+| Chờ xác nhận | Nhân viên xác nhận | Đã xác nhận |
+| Chờ xác nhận | Khách/nhân viên hủy | Đã hủy |
+| Đã xác nhận | Bắt đầu đóng gói | Đang đóng gói |
+| Đã xác nhận | Khách/nhân viên hủy | Đã hủy |
+| Đang đóng gói | Bàn giao vận chuyển | Đang giao hàng |
+| Đang giao hàng | Giao thành công | Giao thành công |
+| Đang giao hàng | Giao thất bại (hoàn kho) | Giao thất bại |
+| Giao thành công | Đổi trả trong ≤ 7 ngày | Đã hoàn trả |
 
 6. Các thực thể chính (Entity)<br>
 •	Người dùng: User, Role, Address<br>
@@ -89,10 +92,12 @@ Giao thành công	Đổi trả trong ≤ 7 ngày	Đã hoàn trả<br><br>
 Quan hệ cốt lõi: Category 1-n Product 1-n ProductVariant; User 1-n Order 1-n OrderItem; Order 1-n Payment; ProductVariant 1-1 InventoryItem.<br><br>
 
 7. Use case chính<br>
-Khách hàng: RegisterUser, Login, SearchProducts, AddToCart, ApplyVoucher, PlaceOrder, PayOrder, CancelOrder, RequestReturn<br>
-Nhân viên: ConfirmOrder, PackOrder, HandOverToCarrier, MarkDelivered, ProcessReturn<br>
-Kho: CreateStockReceipt, AdjustStock, ListLowStockItems<br>
-Admin: CreateProduct, UpdatePrice, CreateVoucher, AssignRole, GetRevenueReport<br><br>
+| Nhóm | Use case |
+| --- | --- |
+| Khách hàng | RegisterUser, Login, SearchProducts, AddToCart, ApplyVoucher, PlaceOrder, PayOrder, CancelOrder, RequestReturn |
+| Nhân viên | ConfirmOrder, PackOrder, HandOverToCarrier, MarkDelivered, ProcessReturn |
+| Kho | CreateStockReceipt, AdjustStock, ListLowStockItems |
+| Admin | CreateProduct, UpdatePrice, CreateVoucher, AssignRole, GetRevenueReport |
 
 8. Yêu cầu phi chức năng<br>
 •	Hiệu năng: trang danh sách phản hồi dưới 500ms với 100.000 sản phẩm (index + cache).<br>
